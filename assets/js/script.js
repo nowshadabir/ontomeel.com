@@ -216,7 +216,7 @@ function renderBooks(booksToRender) {
                             <button onclick="addToCart(${actionData})" 
                                      class="flex-1 md:flex-none md:w-3/4 bg-brand-gold text-brand-900 py-2 rounded-sm font-bold transform md:translate-y-4 md:group-hover:translate-y-0 transition-all duration-400 hover:bg-white text-[10px] md:text-sm shadow-xl font-sans">
                                 <span class="md:hidden">কিনুন</span>
-                                <span class="hidden md:block">কিনুন ৳${convertToBengaliNumber(book.price)}</span>
+                                <span class="hidden md:block">কিনুন ৳${book.price}</span>
                             </button>`}
                             
                             ${canBorrow ? `
@@ -474,7 +474,7 @@ function updateCartUI() {
         Array.from(cartItemsContainer.children).forEach(child => {
             if (child.id !== 'cart-empty') child.remove();
         });
-        cartTotalEl.innerText = '৳০';
+        cartTotalEl.innerText = '৳0';
         saveCart();
         return;
     }
@@ -508,8 +508,8 @@ function updateCartUI() {
                     </div>
 
                     <div class="text-right">
-                        <p class="font-bold text-brand-gold text-sm leading-tight">৳${convertToBengaliNumber(itemTotal)}</p>
-                        ${qty > 1 ? `<p class="text-[10px] text-gray-400 font-mono">৳${convertToBengaliNumber(unitPrice)} × ${convertToBengaliNumber(qty)}</p>` : ''}
+                        <p class="font-bold text-brand-gold text-sm leading-tight">৳${itemTotal}</p>
+                        ${qty > 1 ? `<p class="text-[10px] text-gray-400 font-mono">৳${unitPrice} × ${qty}</p>` : ''}
                     </div>
                 </div>
             </div>
@@ -520,7 +520,7 @@ function updateCartUI() {
         cartItemsContainer.appendChild(itemEl);
     });
 
-    cartTotalEl.innerText = `৳${convertToBengaliNumber(total)}`;
+    cartTotalEl.innerText = `৳${total}`;
     saveCart();
 }
 

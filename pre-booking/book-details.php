@@ -339,8 +339,8 @@ include '../includes/header.php';
                     <div>
                         <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest block mb-1">অফার মূল্য</span>
                         <div class="flex items-baseline gap-3">
-                            <span class="text-3xl sm:text-4xl font-black text-slate-900">৳<?php echo bn_num((int)$book['discount_price']); ?></span>
-                            <span class="text-base text-slate-300 line-through">৳<?php echo bn_num((int)$book['price']); ?></span>
+                            <span class="text-3xl sm:text-4xl font-black text-slate-900">৳<?php echo (int)$book['discount_price']; ?></span>
+                            <span class="text-base text-slate-300 line-through">৳<?php echo (int)$book['price']; ?></span>
                         </div>
                     </div>
                     

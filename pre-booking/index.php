@@ -510,15 +510,15 @@ if (!function_exists('bn_num')) {
                                 </p>
                                 <div class="flex items-baseline gap-3">
                                     <span
-                                        class="text-2xl sm:text-4xl font-sans font-black text-gray-900">৳<?php echo bn_num((int) $hot_deal['discount_price']); ?></span>
+                                        class="text-2xl sm:text-4xl font-sans font-black text-gray-900">৳<?php echo (int)$hot_deal['discount_price']; ?></span>
                                     <span
-                                        class="text-sm text-gray-400 line-through">৳<?php echo bn_num((int) $hot_deal['price']); ?></span>
+                                        class="text-sm text-gray-400 line-through">৳<?php echo (int)$hot_deal['price']; ?></span>
                                 </div>
                             </div>
                             <div class="h-10 w-[1px] bg-gray-200 hidden sm:block"></div>
                             <div class="space-y-0.5">
                                 <p class="text-sm sm:text-base font-bold font-anek text-brand-gold">
-                                    ৳<?php echo bn_num((int) ($hot_deal['price'] - $hot_deal['discount_price'])); ?> সাশ্রয়
+                                    ৳<?php echo (int)($hot_deal['price'] - $hot_deal['discount_price']); ?> সাশ্রয়
                                 </p>
                             </div>
                         </div>
@@ -638,9 +638,9 @@ if (!function_exists('bn_num')) {
                                 <div>
                                     <div class="flex items-baseline gap-2">
                                         <span
-                                            class="text-base sm:text-lg font-sans font-black text-gray-900">৳<?php echo bn_num((int) $book['discount_price']); ?></span>
+                                            class="text-base sm:text-lg font-sans font-black text-gray-900">৳<?php echo (int)$book['discount_price']; ?></span>
                                         <span
-                                            class="text-xs text-gray-300 line-through">৳<?php echo bn_num((int) $book['price']); ?></span>
+                                            class="text-xs text-gray-300 line-through">৳<?php echo (int)$book['price']; ?></span>
                                     </div>
                                 </div>
 

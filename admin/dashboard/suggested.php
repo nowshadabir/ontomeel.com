@@ -106,10 +106,10 @@ $total_suggested = count($suggested_books);
                                             </span>
                                         </td>
                                         <td class="py-4 px-5 font-mono text-stone-900 font-bold">
-                                            ৳<?php echo bn_num(number_format((float)($book['discount_price'] > 0 ? $book['discount_price'] : $book['sell_price']))); ?>
+                                            ৳<?php echo number_format((float)($book['discount_price'] > 0 ? $book['discount_price'] : $book['sell_price'])); ?>
                                         </td>
                                         <td class="py-4 px-5 font-mono font-bold <?php echo ((int)$book['stock_qty'] <= 0) ? 'text-rose-600' : 'text-stone-800'; ?>">
-                                            <?php echo bn_num((int)$book['stock_qty']); ?> টি
+                                            <?php echo (int)$book['stock_qty']; ?> টি
                                         </td>
                                         <td class="py-4 px-5 text-right font-mono">
                                             <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">

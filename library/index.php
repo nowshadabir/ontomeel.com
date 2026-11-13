@@ -424,10 +424,10 @@ if (!function_exists('bn_num')) {
         <div class="mt-4 pt-4 border-t border-gray-200/80 flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-2">
                 <span class="text-xs font-anek font-bold text-gray-500">দ্রুত মূল্য ফিল্টার:</span>
-                <button type="button" onclick="setPriceRange(0, 200)" class="px-2.5 py-1 rounded-lg text-xs font-anek bg-white border border-gray-200 hover:border-brand-gold text-gray-700 hover:text-brand-900 transition-colors">৳০ - ৳২০০</button>
-                <button type="button" onclick="setPriceRange(201, 500)" class="px-2.5 py-1 rounded-lg text-xs font-anek bg-white border border-gray-200 hover:border-brand-gold text-gray-700 hover:text-brand-900 transition-colors">৳২০১ - ৳৫০০</button>
-                <button type="button" onclick="setPriceRange(501, 1000)" class="px-2.5 py-1 rounded-lg text-xs font-anek bg-white border border-gray-200 hover:border-brand-gold text-gray-700 hover:text-brand-900 transition-colors">৳৫০১ - ৳১০০০</button>
-                <button type="button" onclick="setPriceRange(1001, null)" class="px-2.5 py-1 rounded-lg text-xs font-anek bg-white border border-gray-200 hover:border-brand-gold text-gray-700 hover:text-brand-900 transition-colors">৳১০০০+</button>
+                <button type="button" onclick="setPriceRange(0, 200)" class="px-2.5 py-1 rounded-lg text-xs font-anek bg-white border border-gray-200 hover:border-brand-gold text-gray-700 hover:text-brand-900 transition-colors">৳0 - ৳200</button>
+                <button type="button" onclick="setPriceRange(201, 500)" class="px-2.5 py-1 rounded-lg text-xs font-anek bg-white border border-gray-200 hover:border-brand-gold text-gray-700 hover:text-brand-900 transition-colors">৳201 - ৳500</button>
+                <button type="button" onclick="setPriceRange(501, 1000)" class="px-2.5 py-1 rounded-lg text-xs font-anek bg-white border border-gray-200 hover:border-brand-gold text-gray-700 hover:text-brand-900 transition-colors">৳501 - ৳1000</button>
+                <button type="button" onclick="setPriceRange(1001, null)" class="px-2.5 py-1 rounded-lg text-xs font-anek bg-white border border-gray-200 hover:border-brand-gold text-gray-700 hover:text-brand-900 transition-colors">৳1000+</button>
             </div>
 
             <!-- Reset All Filters Button -->
@@ -513,7 +513,7 @@ if (!function_exists('bn_num')) {
                             ?>
                             <button onclick='addToCart(<?php echo $cartData; ?>)' 
                                      class="flex-1 md:flex-none md:w-full bg-brand-gold hover:bg-white text-brand-900 py-2 rounded-lg font-bold transition-all text-xs sm:text-sm shadow-lg font-anek">
-                                <span>কিনুন ৳<?php echo bn_num($effective_price); ?></span>
+                                <span>কিনুন ৳<?php echo (int)$effective_price; ?></span>
                             </button>
                         <?php endif; ?>
                         
@@ -793,8 +793,8 @@ if (!function_exists('bn_num')) {
             </span>`;
         }
         if (searchState.min_price || searchState.max_price) {
-            const minStr = searchState.min_price ? '৳' + bnNum(searchState.min_price) : '৳০';
-            const maxStr = searchState.max_price ? '৳' + bnNum(searchState.max_price) : 'অসীম';
+            const minStr = searchState.min_price ? '৳' + searchState.min_price : '৳0';
+            const maxStr = searchState.max_price ? '৳' + searchState.max_price : 'অসীম';
             chipsHtml += `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-anek font-semibold bg-brand-light text-brand-900 border border-brand-gold/30">
                 💲 দাম: ${minStr} - ${maxStr}
                 <button onclick="removeFilter('price')" class="hover:text-red-500 font-bold ml-1">&times;</button>
@@ -848,7 +848,7 @@ if (!function_exists('bn_num')) {
                                 <p class="text-xs text-gray-500 font-anek truncate mt-0.5">${escapeHtml(book.author || 'লেখক অজানা')}</p>
                                 <div class="flex items-center gap-2 mt-1.5 flex-wrap">
                                     <span class="text-[10px] font-bold text-brand-gold bg-brand-light px-2 py-0.5 rounded uppercase tracking-wider">${escapeHtml(book.category)}</span>
-                                    <span class="text-xs font-bold text-brand-900 font-sans">৳${bnNum(book.price)}</span>
+                                    <span class="text-xs font-bold text-brand-900 font-sans">৳${book.price}</span>
                                     ${book.is_borrowable == 1 ? '<span class="text-[10px] px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold border border-emerald-100 font-anek">ধারযোগ্য</span>' : ''}
                                     ${isOut ? '<span class="text-[10px] px-2 py-0.5 rounded bg-rose-50 text-rose-700 font-semibold border border-rose-100 font-anek">স্টক নেই</span>' : ''}
                                 </div>
@@ -964,7 +964,7 @@ if (!function_exists('bn_num')) {
 
                     const buyButtonHTML = isOutOfStock ?
                         '<button disabled class="flex-1 md:flex-none md:w-full bg-gray-700 text-gray-400 py-2 rounded-lg font-bold text-xs cursor-not-allowed border border-white/10 font-anek">স্টকে নেই</button>' :
-                        `<button onclick='addToCart(${cartPayload})' class="flex-1 md:flex-none md:w-full bg-brand-gold hover:bg-white text-brand-900 py-2 rounded-lg font-bold transition-all text-xs sm:text-sm shadow-lg font-anek"><span>কিনুন ৳${bnNum(book.price)}</span></button>`;
+                        `<button onclick='addToCart(${cartPayload})' class="flex-1 md:flex-none md:w-full bg-brand-gold hover:bg-white text-brand-900 py-2 rounded-lg font-bold transition-all text-xs sm:text-sm shadow-lg font-anek"><span>কিনুন ৳${book.price}</span></button>`;
 
                     const borrowButtonHTML = canBorrow ?
                         `<button onclick='borrowBook(${borrowPayload})' class="flex-1 md:flex-none md:w-full bg-white/20 hover:bg-white text-white hover:text-brand-900 border border-white/30 py-2 rounded-lg font-semibold transition-all text-xs sm:text-sm font-anek"><span>ধার নিন</span></button>` : '';

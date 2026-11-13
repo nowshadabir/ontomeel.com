@@ -67,9 +67,9 @@ $student_effective_expire = $student_plan_expire_date ?: $plan_expire_date;
                 
                 <?php if ($is_paid_plan_active): 
                     $plan_names = [
-                        'General' => 'সাধারণ পাঠক (৳৫০০)',
-                        'BookLover' => 'নিয়মিত পাঠক (৳৭৫০)',
-                        'Collector' => 'সাহিত্য অনুরাগী (৳১০০০)'
+                        'General' => 'সাধারণ পাঠক (৳500)',
+                        'BookLover' => 'নিয়মিত পাঠক (৳750)',
+                        'Collector' => 'সাহিত্য অনুরাগী (৳1000)'
                     ];
                 ?>
                     <div class="bg-white/10 backdrop-blur-md border border-brand-gold/30 rounded-3xl p-6 sm:p-8 flex-1 min-w-[280px] max-w-md shadow-2xl text-center">
@@ -185,7 +185,7 @@ $student_effective_expire = $student_plan_expire_date ?: $plan_expire_date;
                             </h2>
                             <div class="inline-flex items-baseline gap-1.5 px-4 py-1.5 bg-emerald-50 border border-emerald-200 rounded-full text-emerald-800 font-bold">
                                 <span class="text-xl font-extrabold">সম্পূর্ণ ফ্রি</span>
-                                <span class="text-xs text-emerald-600">(৳০)</span>
+                                <span class="text-xs text-emerald-600">(৳0)</span>
                             </div>
                         </div>
 
@@ -236,7 +236,7 @@ $student_effective_expire = $student_plan_expire_date ?: $plan_expire_date;
                     <h3 class="text-xl font-anek font-bold text-brand-900 mb-1">সাধারণ পাঠক</h3>
                     <p class="text-gray-500 text-xs sm:text-sm mb-4 font-anek">বই ও সাহিত্যের সান্নিধ্যে যারা থাকতে ভালোবাসেন।</p>
                     <div class="flex items-baseline gap-1.5 mb-5">
-                        <span class="text-3xl sm:text-4xl font-bold text-brand-900 font-anek">৳৫০০</span>
+                        <span class="text-3xl sm:text-4xl font-bold text-brand-900 font-anek">৳500</span>
                         <span class="text-xs text-gray-500 font-anek font-semibold">/ ১ বছর মেয়াদ</span>
                     </div>
                     <ul class="space-y-2.5 mb-6 text-gray-600 font-anek text-xs sm:text-sm">
@@ -285,7 +285,7 @@ $student_effective_expire = $student_plan_expire_date ?: $plan_expire_date;
                     <h3 class="text-xl font-anek font-bold text-white mb-1">নিয়মিত পাঠক</h3>
                     <p class="text-gray-400 text-xs sm:text-sm mb-4 font-anek">যাদের নিত্যদিনের সঙ্গী প্রিয় বই।</p>
                     <div class="flex items-baseline gap-1.5 mb-5">
-                        <span class="text-3xl sm:text-4xl font-bold text-brand-gold font-anek">৳৭৫০</span>
+                        <span class="text-3xl sm:text-4xl font-bold text-brand-gold font-anek">৳750</span>
                         <span class="text-xs text-gray-300 font-anek font-semibold">/ ১ বছর মেয়াদ</span>
                     </div>
                     <ul class="space-y-2.5 mb-6 text-gray-300 font-anek text-xs sm:text-sm">
@@ -331,7 +331,7 @@ $student_effective_expire = $student_plan_expire_date ?: $plan_expire_date;
                     <h3 class="text-xl font-anek font-bold text-brand-900 mb-1">সাহিত্য অনুরাগী</h3>
                     <p class="text-gray-500 text-xs sm:text-sm mb-4 font-anek">প্রকৃত সাহিত্যপ্রেমী ও সংগ্রাহকদের জন্য।</p>
                     <div class="flex items-baseline gap-1.5 mb-5">
-                        <span class="text-3xl sm:text-4xl font-bold text-brand-900 font-anek">৳১০০০</span>
+                        <span class="text-3xl sm:text-4xl font-bold text-brand-900 font-anek">৳1000</span>
                         <span class="text-xs text-gray-500 font-anek font-semibold">/ ১ বছর মেয়াদ</span>
                     </div>
                     <ul class="space-y-2.5 mb-6 text-gray-600 font-anek text-xs sm:text-sm">

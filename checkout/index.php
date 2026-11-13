@@ -334,11 +334,11 @@ endif; ?>
                 <div class="space-y-4 pt-6 border-t border-gray-50">
                     <div class="flex justify-between text-sm">
                         <span class="text-gray-400 font-anek">উপ-মোট</span>
-                        <span id="sub-total" class="font-bold text-brand-900">৳০</span>
+                        <span id="sub-total" class="font-bold text-brand-900">৳0</span>
                     </div>
                     <div id="member-discount-row" class="flex justify-between text-sm text-green-600 font-bold <?php echo ($discount_percent > 0 && $checkout_type == 'buy') ? '' : 'hidden'; ?>">
                         <span class="font-anek">মেম্বারশিপ ছাড় (<?php echo $discount_percent; ?>%)</span>
-                        <span id="display-discount" class="font-bold font-mono">-৳০</span>
+                        <span id="display-discount" class="font-bold font-mono">-৳0</span>
                     </div>
                     <?php if ($checkout_type == 'buy'): ?>
                         <div class="flex justify-between text-sm">
@@ -349,7 +349,7 @@ endif; ?>
 endif; ?>
                     <div class="flex justify-between text-xl pt-4">
                         <span class="font-anek font-bold text-brand-900">সর্বমোট</span>
-                        <span id="grand-total" class="font-bold text-brand-gold">৳০</span>
+                        <span id="grand-total" class="font-bold text-brand-gold">৳0</span>
                     </div>
                 </div>
 
@@ -601,17 +601,17 @@ endif; ?>
         
         const dispDiscount = document.getElementById('display-discount');
         if (dispDiscount) {
-            dispDiscount.innerText = `-৳${convertToBengaliNumber(discount)}`;
+            dispDiscount.innerText = `-৳${discount}`;
         }
 
         const dispDelivery = document.getElementById('display-delivery');
         if (dispDelivery) {
-            dispDelivery.innerText = `৳${convertToBengaliNumber(charge)}`;
+            dispDelivery.innerText = `৳${charge}`;
         }
         
         const grandTotal = document.getElementById('grand-total');
         if (grandTotal) {
-            grandTotal.innerText = `৳${convertToBengaliNumber(total)}`;
+            grandTotal.innerText = `৳${total}`;
         }
 
         const badge = document.getElementById('delivery-badge');
@@ -731,8 +731,8 @@ endif; ?>
                             `}
                         </div>
                         <div class="text-right">
-                            <p class="font-bold text-brand-900 font-anek text-sm">৳${isItemOutOfStock ? '০' : convertToBengaliNumber(itemTotal)}</p>
-                            ${qty > 1 && !isItemOutOfStock && checkoutType !== 'borrow' ? `<p class="text-[10px] text-gray-400 font-anek font-mono">৳${convertToBengaliNumber(displayPrice)} × ${convertToBengaliNumber(qty)}</p>` : ''}
+                            <p class="font-bold text-brand-900 font-anek text-sm">৳${isItemOutOfStock ? '0' : itemTotal}</p>
+                            ${qty > 1 && !isItemOutOfStock && checkoutType !== 'borrow' ? `<p class="text-[10px] text-gray-400 font-anek font-mono">৳${displayPrice} × ${qty}</p>` : ''}
                         </div>
                     </div>
                 `;
@@ -746,12 +746,12 @@ endif; ?>
         const payableSubtotal = Math.max(0, subTotal - discount);
         const deliveryCharge = (checkoutType === 'borrow') ? 0 : currentDeliveryCharge;
 
-        document.getElementById('sub-total').innerText = `৳${convertToBengaliNumber(total)}`;
+        document.getElementById('sub-total').innerText = `৳${total}`;
         const dispDiscount = document.getElementById('display-discount');
         if (dispDiscount) {
-            dispDiscount.innerText = `-৳${convertToBengaliNumber(discount)}`;
+            dispDiscount.innerText = `-৳${discount}`;
         }
-        document.getElementById('grand-total').innerText = `৳${convertToBengaliNumber((checkoutType === 'borrow') ? 0 : (payableSubtotal + deliveryCharge))}`;
+        document.getElementById('grand-total').innerText = `৳${(checkoutType === 'borrow') ? 0 : (payableSubtotal + deliveryCharge)}`;
 
         // Disable order button if any item is out of stock or borrow without membership
         const orderBtn = document.querySelector('button[onclick="confirmOrder()"]');

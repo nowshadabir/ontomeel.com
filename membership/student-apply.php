@@ -201,7 +201,7 @@ include __DIR__ . '/../includes/header.php';
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8">
                             <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200/60 text-center">
                                 <span class="text-xs text-amber-800 font-bold block">মেম্বারশিপ ফি</span>
-                                <span class="text-lg font-black text-amber-900">৳০ (সম্পূর্ণ ফ্রি)</span>
+                                <span class="text-lg font-black text-amber-900">৳0 (সম্পূর্ণ ফ্রি)</span>
                             </div>
                             <div class="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200/60 text-center">
                                 <span class="text-xs text-blue-800 font-bold block">বয়সসীমা</span>

@@ -178,7 +178,7 @@ foreach ($monthly_sales as $m) {
                         <?php echo bn_num($total_books); ?>
                     </div>
                     <span class="text-[11px] text-stone-500 font-mono mt-0.5 block">
-                        <?php echo $out_of_stock > 0 ? bn_num($out_of_stock) . " টি বই স্টক আউট" : "সকল বই স্টকে আছে"; ?>
+                        <?php echo $out_of_stock > 0 ? $out_of_stock . " টি বই স্টক আউট" : "সকল বই স্টকে আছে"; ?>
                     </span>
                 </div>
 

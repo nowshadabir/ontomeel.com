@@ -154,9 +154,9 @@ include __DIR__ . '/includes/header.php';
                         <div>
                             <p class="text-[10px] text-gray-400 uppercase font-bold tracking-widest mb-1">বিক্রয় মূল্য</p>
                             <div class="flex items-baseline gap-2">
-                                <span class="text-4xl font-bold text-brand-900">৳<?php echo bn_num($effective_price); ?></span>
+                                <span class="text-4xl font-bold text-brand-900">৳<?php echo (int)$effective_price; ?></span>
                                 <?php if ($has_discount): ?>
-                                    <span class="text-lg text-gray-400 line-through font-anek">৳<?php echo bn_num($book['sell_price']); ?></span>
+                                    <span class="text-lg text-gray-400 line-through font-anek">৳<?php echo (int)$book['sell_price']; ?></span>
                                 <?php endif; ?>
                             </div>
                         </div>
@@ -165,8 +165,7 @@ include __DIR__ . '/includes/header.php';
                             </p>
                             <?php if ($book['stock_qty'] > 0): ?>
                                 <span
-                                    class="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-bold"><?php echo bn_num($book['stock_qty']); ?>
-                                    টি অবশিষ্ট</span>
+                                    class="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-bold"><?php echo (int)$book['stock_qty']; ?> In Stock</span>
                             <?php else: ?>
                                 <span class="bg-red-100 text-red-700 px-3 py-1 rounded-full text-xs font-bold">আউট অফ
                                     স্টক</span>
@@ -207,12 +206,6 @@ include __DIR__ . '/includes/header.php';
                             <div>
                                 <p class="text-[10px] text-gray-400 uppercase font-bold tracking-widest mb-1">প্রকাশকাল</p>
                                 <p class="text-brand-900 font-bold"><?php echo $book['publish_year']; ?></p>
-                            </div>
-                        <?php endif; ?>
-                        <?php if ($book['isbn']): ?>
-                            <div>
-                                <p class="text-[10px] text-gray-400 uppercase font-bold tracking-widest mb-1">ISBN</p>
-                                <p class="text-brand-900 font-bold font-sans"><?php echo $book['isbn']; ?></p>
                             </div>
                         <?php endif; ?>
                     </div>

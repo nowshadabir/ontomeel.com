@@ -174,7 +174,7 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
                                                 <div class="w-20 bg-[#f0ece3] h-2 rounded-full overflow-hidden">
                                                     <div class="bg-stone-800 h-full rounded-full" style="width: <?php echo $stock_percent; ?>%"></div>
                                                 </div>
-                                                <span class="text-xs font-mono font-bold <?php echo $stock_qty <= 0 ? 'text-rose-600' : 'text-stone-900'; ?>"><?php echo bn_num($stock_qty); ?>টি</span>
+                                                <span class="text-xs font-mono font-bold <?php echo $stock_qty <= 0 ? 'text-rose-600' : 'text-stone-900'; ?>"><?php echo $stock_qty; ?>টি</span>
                                             </div>
                                             <p class="text-[10px] font-mono mt-1 <?php echo $stock_qty <= 0 ? 'text-rose-600 font-bold' : ($stock_qty <= 5 ? 'text-amber-700' : 'text-stone-500'); ?>">
                                                 <?php echo $stock_qty <= 0 ? 'স্টক আউট' : ($stock_qty <= 5 ? 'স্টক সীমিত' : 'ইন স্টক'); ?>

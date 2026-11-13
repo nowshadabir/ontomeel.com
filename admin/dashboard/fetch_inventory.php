@@ -133,7 +133,7 @@ if (empty($inventory_books)) {
                     <div class="w-20 bg-[#f0ece3] h-2 rounded-full overflow-hidden">
                         <div class="bg-stone-800 h-full rounded-full" style="width: '.$stock_percent.'%"></div>
                     </div>
-                    <span class="text-xs font-mono font-bold '.($stock_qty <= 0 ? 'text-rose-600' : 'text-stone-900').'">'.bn_num($stock_qty).'টি</span>
+                    <span class="text-xs font-mono font-bold '.($stock_qty <= 0 ? 'text-rose-600' : 'text-stone-900').'">'.$stock_qty.'টি</span>
                 </div>
                 <p class="text-[10px] font-mono mt-1 '.($stock_qty <= 0 ? 'text-rose-600 font-bold' : ($stock_qty <= 5 ? 'text-amber-700' : 'text-stone-500')).'">
                     '.($stock_qty <= 0 ? 'স্টক আউট' : ($stock_qty <= 5 ? 'স্টক সীমিত' : 'ইন স্টক')).'

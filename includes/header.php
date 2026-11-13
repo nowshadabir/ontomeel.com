@@ -416,7 +416,7 @@ endif; ?>
         <div class="p-6 border-t border-gray-100 bg-brand-light">
             <div class="flex justify-between items-center mb-6">
                 <span class="text-gray-600 font-medium">মোট মূল্য:</span>
-                <span id="cart-total" class="text-2xl font-serif font-bold text-brand-900">৳০</span>
+                <span id="cart-total" class="text-2xl font-serif font-bold text-brand-900">৳0</span>
             </div>
             <button onclick="goToCheckout()"
                 class="w-full py-4 bg-brand-gold text-brand-900 font-bold text-lg rounded-sm hover:bg-brand-900 hover:text-white transition-colors shadow-lg">

@@ -122,9 +122,9 @@ $all_books_db = [];
                         $effective_price = $has_discount ? $book['discount_price'] : $book['sell_price'];
                     ?>
                     <div class="mt-2 flex items-center justify-center gap-2">
-                        <span class="text-brand-900 font-bold text-sm sm:text-base font-anek">৳<?php echo bn_num($effective_price); ?></span>
+                        <span class="text-brand-900 font-bold text-sm sm:text-base font-anek">৳<?php echo (int)$effective_price; ?></span>
                         <?php if ($has_discount): ?>
-                            <span class="text-gray-400 text-xs line-through font-anek">৳<?php echo bn_num($book['sell_price']); ?></span>
+                            <span class="text-gray-400 text-xs line-through font-anek">৳<?php echo (int)$book['sell_price']; ?></span>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -290,7 +290,7 @@ $all_books_db = [];
                     <h3 class="text-xl font-anek font-bold text-brand-900 mb-1">সাধারণ পাঠক</h3>
                     <p class="text-gray-500 text-xs sm:text-sm mb-4 font-anek">বই ও সাহিত্যের সান্নিধ্যে যারা থাকতে ভালোবাসেন।</p>
                     <div class="flex items-baseline gap-1 mb-5">
-                        <span class="text-3xl sm:text-4xl font-bold text-brand-900 font-anek">৳৫০০</span>
+                        <span class="text-3xl sm:text-4xl font-bold text-brand-900 font-anek">৳500</span>
                     </div>
                     <ul class="space-y-2.5 mb-6 text-gray-600 font-anek text-xs sm:text-sm">
                         <li class="flex items-start gap-2.5">
@@ -332,7 +332,7 @@ $all_books_db = [];
                     <h3 class="text-xl font-anek font-bold text-white mb-1">নিয়মিত পাঠক</h3>
                     <p class="text-gray-400 text-xs sm:text-sm mb-4 font-anek">যাদের নিত্যদিনের সঙ্গী প্রিয় বই।</p>
                     <div class="flex items-baseline gap-1 mb-5">
-                        <span class="text-3xl sm:text-4xl font-bold text-brand-gold font-anek">৳৭৫০</span>
+                        <span class="text-3xl sm:text-4xl font-bold text-brand-gold font-anek">৳750</span>
                     </div>
                     <ul class="space-y-2.5 mb-6 text-gray-300 font-anek text-xs sm:text-sm">
                         <li class="flex items-start gap-2.5">
@@ -371,7 +371,7 @@ $all_books_db = [];
                     <h3 class="text-xl font-anek font-bold text-brand-900 mb-1">সাহিত্য অনুরাগী</h3>
                     <p class="text-gray-500 text-xs sm:text-sm mb-4 font-anek">প্রকৃত সাহিত্যপ্রেমী ও সংগ্রাহকদের জন্য।</p>
                     <div class="flex items-baseline gap-1 mb-5">
-                        <span class="text-3xl sm:text-4xl font-bold text-brand-900 font-anek">৳১০০০</span>
+                        <span class="text-3xl sm:text-4xl font-bold text-brand-900 font-anek">৳1000</span>
                     </div>
                     <ul class="space-y-2.5 mb-6 text-gray-600 font-anek text-xs sm:text-sm">
                         <li class="flex items-start gap-2.5">
