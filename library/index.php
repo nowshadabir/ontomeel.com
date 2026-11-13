@@ -244,14 +244,11 @@ if (!function_exists('bn_num')) {
 
     <div class="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
         <!-- Badge -->
-        <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-brand-gold/15 border border-brand-gold/30 text-brand-gold text-xs font-anek font-semibold mb-4 shadow-sm animate-slide-up">
+        <!-- <div class="inline-flex items-center gap-2 px-4 py-1 rounded-full bg-brand-gold/15 border border-brand-gold/30 text-brand-gold text-xs font-anek font-semibold mb-4 shadow-sm animate-slide-up">
             <span class="w-1.5 h-1.5 rounded-full bg-brand-gold animate-pulse"></span>
             <span>স্মার্ট ও অ্যাডভান্সড বুক সার্চ</span>
-        </div>
+        </div> -->
 
-        <h1 class="text-3xl sm:text-5xl md:text-6xl font-anek font-extrabold text-white mb-4 leading-tight tracking-tight animate-slide-up" style="animation-delay: 0.1s;">
-            আমাদের লাইব্রেরি
-        </h1>
         <p class="text-gray-300 max-w-2xl mx-auto text-xs sm:text-sm md:text-base font-light mb-8 leading-relaxed animate-slide-up" style="animation-delay: 0.2s;">
             বইয়ের নাম, প্রিয় লেখক, প্রকাশক অথবা বিষয় দিয়ে দ্রুত খুঁজুন আমাদের সমৃদ্ধ সংগ্রহশালা থেকে।
         </p>

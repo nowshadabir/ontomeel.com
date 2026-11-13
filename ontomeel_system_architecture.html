@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Ontomeel System Architecture</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+body {
+  margin: 0;
+  padding: 30px;
+  background: #ffffff;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: #111827;
+}
+.header {
+  text-align: center;
+  margin-bottom: 20px;
+  border-bottom: 2px solid #e5e7eb;
+  padding-bottom: 15px;
+}
+.header h1 {
+  margin: 0 0 6px 0;
+  font-size: 24px;
+}
+.header p {
+  margin: 0;
+  font-size: 14px;
+  color: #4b5563;
+}
+.actions {
+  text-align: center;
+  margin-bottom: 20px;
+}
+.btn-dl {
+  background: #111827;
+  color: #ffffff;
+  padding: 10px 24px;
+  font-size: 14px;
+  font-weight: 600;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.btn-dl:hover {
+  background: #374151;
+}
+.mermaid {
+  display: flex;
+  justify-content: center;
+}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>Ontomeel Ecosystem: Complete Architecture & System Workflow</h1>
+  <p>Unified Operational Flow: ontomeel.com (Online E-Commerce) ⟷ pos.ontomeel.com (In-Store POS & Circulation) ⟷ Central Database</p>
+</div>
+<div class="actions">
+  <button class="btn-dl" onclick="downloadPNG()">Download Diagram as PNG</button>
+</div>
+<div class="mermaid" id="diagram">
+flowchart TD
+    subgraph ACTORS ["1. USERS & ACTORS"]
+        direction LR
+        U_ONLINE["🌐 Online Customer / Reader<br/>(Browses website, buys books, borrows)"]
+        U_WALKIN["🚶 Walk-in Patron / In-Store Customer<br/>(Visits physical bookstore & cafe)"]
+        U_STAFF["🧑‍💼 Counter Staff / Librarian<br/>(Operates POS terminal, scans & issues)"]
+        U_ADMIN["👑 Store Manager / SuperAdmin<br/>(Audits sales, catalog & procurement)"]
+    end
+
+    subgraph APPS ["2. APPLICATION ECOSYSTEM (ONTOMEEL + POS)"]
+        direction LR
+
+        subgraph WEB ["🌐 ONTOMEEL.COM (ONLINE STOREFRONT & USER PORTAL)"]
+            direction TB
+            W_CATALOG["Storefront Catalog<br/>index.php | library/index.php<br/>(Live Search, Genre, Live Price, In-Stock)"]
+            W_PREORDER["Pre-Booking Portal<br/>pre-booking/ | pre-order-checkout/<br/>(Hot Deals, Combos, Advance Orders)"]
+            W_MEMBERSHIP["Membership Subscriptions<br/>membership/ | student-apply.php<br/>(General, BookLover, Collector, Student)"]
+            W_CART["Web Cart Drawer<br/>includes/header.php | script.js<br/>(Live QTY Adjusters: [-] [QTY] [+])"]
+            W_CHECKOUT["Online Checkout Engine<br/>checkout/index.php<br/>(Courier Geo Dropdowns, Delivery Fees)"]
+            W_ORDER_PROC["Order Processor<br/>checkout/process_order.php<br/>(Generates Invoice: OM-YYMMDD-XXXX)"]
+            W_ADMIN["Online Admin Dashboard<br/>admin/dashboard/<br/>(Filters: invoice NOT LIKE 'OTM-%')"]
+
+            W_CATALOG --> W_CART
+            W_CART --> W_CHECKOUT
+            W_PREORDER --> W_CHECKOUT
+            W_MEMBERSHIP --> W_CHECKOUT
+            W_CHECKOUT --> W_ORDER_PROC
+        end
+
+        subgraph POS ["🏬 POS.ONTOMEEL.COM (IN-STORE TERMINAL & CIRCULATION)"]
+            direction TB
+            P_AUTH["Staff Authentication & Roles<br/>login.php | AuthController<br/>(SuperAdmin / Manager / Cashier)"]
+            P_TERM["POS Terminal & Barcode Scanner<br/>terminal.php | TerminalController<br/>(Fast Barcode Add, Guest/Member Lookup)"]
+            P_ACTIONS{"Counter Action<br/>Direct Sell OR Issue"}
+            P_RECEIPT["Thermal Receipt Engine<br/>view_order.php (80mm ESC/POS)<br/>(Generates Invoice: OTM-YYYYMMDD-XXXX)"]
+            P_LENDING["Physical Circulation Desk<br/>(Book Loans, 30-Day Dues, Returns)"]
+            P_INV["General Inventory Hub<br/>inventory.php | InventoryController<br/>(Books, Stationery, Gifts, Stock Audits)"]
+            P_SUPPLIER["Supplier Procurement<br/>supplier.php | SupplierController<br/>(Purchases, Ledger & Vendor Dues)"]
+            P_REPORT["Business Analytics & Audits<br/>report.php | ReportController<br/>(Daily Sales, Shift Ledger, Stock Value)"]
+
+            P_AUTH --> P_TERM
+            P_TERM --> P_ACTIONS
+            P_ACTIONS -->|Direct Sell Goods| P_RECEIPT
+            P_ACTIONS -->|Issue Library Book| P_LENDING
+            P_SUPPLIER -->|Auto-Restock Items| P_INV
+        end
+    end
+
+    subgraph DB ["3. SHARED CENTRAL DATABASE (MySQL: ontomibh_ontomeel_library)"]
+        direction LR
+        T_BOOKS[("📚 books<br/>• id, title, author, isbn<br/>• sell_price, discount_price<br/>• stock_qty (LIVE COUNTER)<br/>• is_borrowable, item_type")]
+        T_MEMBERS[("👤 members<br/>• id, membership_id (OM-...)<br/>• full_name, email, phone<br/>• acc_balance (Wallet Credit)<br/>• membership_plan, plan_expire_date")]
+        T_BORROWS[("📖 borrows<br/>• id, member_id, book_id<br/>• borrow_date, due_date<br/>• return_date, status, fine")]
+        T_ORDERS[("🧾 orders<br/>• id, invoice_no (OM- / OTM-)<br/>• member_id, subtotal, total<br/>• payment_status, payment_method<br/>• order_status, staff_name")]
+        T_ITEMS[("📦 order_items<br/>• order_id, book_id, preorder_id<br/>• quantity (Real QTY), unit_price<br/>• total_price, item_type")]
+        T_INV[("🏷️ inventory_items<br/>• id, item_name, item_type<br/>• barcode, quantity (Stock)<br/>• unit_cost, sell_price")]
+        T_SUPP[("🚚 suppliers & purchases<br/>• suppliers.total_due (Ledger)<br/>• purchases & purchase_items")]
+        T_ADMIN[("🔐 admins & settings<br/>• admins (Staff credentials)<br/>• settings (Delivery fees, rules)")]
+    end
+
+    subgraph EXT ["4. EXTERNAL GATEWAYS, HARDWARE & SERVICES"]
+        direction LR
+        E_PAY["💳 Payment Gateways<br/>SSLCommerz / bKash Online API"]
+        E_NOTIF["✉️ Notifications & Mail<br/>BulkSMS BD / SMTP 465 SSL"]
+        E_HARDWARE["🖨️ POS Peripherals<br/>80mm Thermal Printer / Barcode Reader"]
+    end
+
+    %% Actor to App Mappings
+    U_ONLINE -->|Visits Web Store| W_CATALOG
+    U_WALKIN -->|Visits Store Counter| U_STAFF
+    U_STAFF -->|Operates POS| P_TERM
+    U_ADMIN -->|Audits Store & Web| W_ADMIN
+    U_ADMIN -->|Reviews POS Ledger| P_REPORT
+
+    %% App to Database Writes & Updates
+    W_ORDER_PROC -->|Create Order OM-| T_ORDERS
+    W_ORDER_PROC -->|Write Item Lines & QTY| T_ITEMS
+    W_ORDER_PROC -->|Deduct Online Stock| T_BOOKS
+    W_CHECKOUT -->|Verify Member Plan| T_MEMBERS
+    W_CHECKOUT -->|If Borrow: Create Loan| T_BORROWS
+    W_MEMBERSHIP -->|Create/Renew Subscription| T_MEMBERS
+
+    P_RECEIPT -->|Create Order OTM-| T_ORDERS
+    P_RECEIPT -->|Write Sold Items & QTY| T_ITEMS
+    P_RECEIPT -->|Deduct Book Stock| T_BOOKS
+    P_RECEIPT -->|Deduct Item Quantity| T_INV
+    P_RECEIPT -->|Deduct Wallet Credit| T_MEMBERS
+    P_LENDING -->|Create Active Loan| T_BORROWS
+    P_LENDING -->|Issue: Deduct Stock| T_BOOKS
+    P_LENDING -->|Return: Add Stock +1| T_BOOKS
+    P_SUPPLIER -->|Record Purchase & Dues| T_SUPP
+    P_SUPPLIER -->|Restock Book QTY| T_BOOKS
+    P_SUPPLIER -->|Restock Item QTY| T_INV
+
+    %% External Services
+    W_CHECKOUT -->|Card / MFS Online Payment| E_PAY
+    W_ORDER_PROC -->|Invoice Link SMS & Email| E_NOTIF
+    P_RECEIPT -->|Print 80mm ESC/POS Slip| E_HARDWARE
+    P_RECEIPT -->|Digital Slip SMS| E_NOTIF
+    P_TERM -->|Scan Item Barcode| E_HARDWARE
+
+</div>
+
+<canvas id="export-canvas" style="display:none;"></canvas>
+
+<script>
+mermaid.initialize({
+  startOnLoad: true,
+  theme: 'neutral',
+  flowchart: {
+    useMaxWidth: false,
+    htmlLabels: true,
+    curve: 'basis'
+  }
+});
+
+function downloadPNG() {
+  const svg = document.querySelector('.mermaid svg');
+  if (!svg) return;
+  const svgData = new XMLSerializer().serializeToString(svg);
+  const canvas = document.getElementById('export-canvas');
+  const ctx = canvas.getContext('2d');
+  const img = new Image();
+  const bbox = svg.getBBox();
+  const scale = 2;
+  const width = Math.ceil(bbox.width + 60) * scale;
+  const height = Math.ceil(bbox.height + 60) * scale;
+  canvas.width = width;
+  canvas.height = height;
+  const svgBlob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(svgBlob);
+  img.onload = function() {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(img, 0, 0, width, height);
+    URL.revokeObjectURL(url);
+    const pngUrl = canvas.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.download = 'ontomeel_system_architecture.png';
+    a.href = pngUrl;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
+  img.src = url;
+}
+</script>
+</body>
+</html>
