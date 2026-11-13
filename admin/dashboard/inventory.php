@@ -15,7 +15,7 @@ $categories = $cats_stmt->fetchAll(PDO::FETCH_ASSOC);
 $search = isset($_GET['search']) ? '%' . trim($_GET['search']) . '%' : '%';
 $cat_id = isset($_GET['category']) && $_GET['category'] != 'all' ? (int) $_GET['category'] : '%';
 
-// Optimized: Fetch only the first 20 books for initial SSR
+// Optimized: Fetch only the first 100 books for initial SSR
 $inv_stmt = $pdo->prepare("SELECT b.*, c.name as category_name 
                           FROM books b 
                           LEFT JOIN categories c ON b.category_id = c.id 
@@ -23,7 +23,7 @@ $inv_stmt = $pdo->prepare("SELECT b.*, c.name as category_name
                           AND (COALESCE(b.category_id, '') LIKE ?)
                           AND b.is_active = 1
                           ORDER BY b.created_at DESC
-                          LIMIT 20");
+                          LIMIT 100");
 $inv_stmt->execute([$search, $search, $search, $cat_id]);
 $inventory_books = $inv_stmt->fetchAll(PDO::FETCH_ASSOC);
 
@@ -203,10 +203,10 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
 
                 <!-- Pagination Footer -->
                 <div id="inventory-pagination" class="p-4 bg-[#faf8f5] border-t border-[#e7e3da] flex items-center justify-between text-xs font-mono">
-                    <span class="text-stone-500">দেখানো হচ্ছে ১-<?php echo min(20, $total_inventory_books); ?> (মোট <?php echo bn_num($total_inventory_books); ?>টি)</span>
+                    <span class="text-stone-500">দেখানো হচ্ছে ১-<?php echo min(100, $total_inventory_books); ?> (মোট <?php echo bn_num($total_inventory_books); ?>টি)</span>
                     <div class="flex gap-2">
                         <button type="button" disabled class="px-3 py-1.5 bg-[#f4f1ea] border border-[#d8d3c7] rounded-lg text-xs font-mono text-stone-400 opacity-40 cursor-not-allowed">পূর্ববর্তী</button>
-                        <button type="button" onclick="loadInventory(2)" <?php echo $total_inventory_books <= 20 ? 'disabled' : ''; ?> class="px-3 py-1.5 bg-stone-900 text-white font-semibold rounded-lg text-xs font-mono hover:bg-stone-800 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-xs">পরবর্তী</button>
+                        <button type="button" onclick="loadInventory(2)" <?php echo $total_inventory_books <= 100 ? 'disabled' : ''; ?> class="px-3 py-1.5 bg-stone-900 text-white font-semibold rounded-lg text-xs font-mono hover:bg-stone-800 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-xs">পরবর্তী</button>
                     </div>
                 </div>
             </div>
@@ -600,7 +600,7 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
             search: '',
             category: 'all',
             page: 1,
-            limit: 20
+            limit: 100
         };
 
         function showToast(message, isError = false) {
