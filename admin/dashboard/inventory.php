@@ -3,13 +3,14 @@
 // Dedicated Management Page for Book Inventory (White & Cream UI)
 
 require_once __DIR__ . '/includes/admin_helpers.php';
+require_once __DIR__ . '/../../includes/category_helpers.php';
 
 $current_page = 'inventory';
-$page_title = 'বই ইনভেন্টরি';
+$page_title = 'বই ও প্রোডাক্ট ইনভেন্টরি';
 
-// Categories for filter
-$cats_stmt = $pdo->query("SELECT * FROM categories ORDER BY name ASC");
-$categories = $cats_stmt->fetchAll(PDO::FETCH_ASSOC);
+// Hierarchical categories for filter & dropdowns
+$categories = getFlatCategoryTreeOptions($pdo, false);
+$total_inventory_items = (int)$pdo->query("SELECT COUNT(*) FROM inventory_items WHERE is_active = 1")->fetchColumn();
 
 // Inventory Filter Logic - Use prepared statement
 $search = isset($_GET['search']) ? '%' . trim($_GET['search']) . '%' : '%';
@@ -80,6 +81,18 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
             <!-- Toast Container -->
             <div id="toastContainer" class="fixed top-6 right-6 z-50 space-y-2"></div>
 
+            <!-- Product Type Tabs (Books vs Non-Book Inventory Items) -->
+            <div class="flex items-center gap-2 border-b border-[#e7e3da] pb-3">
+                <button type="button" id="tab-btn-books" onclick="switchInventoryTab('books')"
+                    class="px-4 py-2 rounded-lg text-xs font-semibold bg-stone-900 text-white transition-all">
+                    বইসমূহ (Books) — <?php echo bn_num($total_inventory_books); ?>
+                </button>
+                <button type="button" id="tab-btn-items" onclick="switchInventoryTab('items')"
+                    class="px-4 py-2 rounded-lg text-xs font-semibold bg-[#f4f1ea] text-stone-700 hover:bg-[#eae5db] border border-[#d8d3c7] transition-all">
+                    অন্যান্য প্রোডাক্ট (Inventory Items) — <?php echo bn_num($total_inventory_items); ?>
+                </button>
+            </div>
+
             <!-- Controls (Search + Category Filter) -->
             <form action="" method="GET" onsubmit="return handleInventoryFilter(event)"
                 class="bg-white border border-[#e7e3da] p-3 rounded-xl flex flex-col md:flex-row gap-3 items-center shadow-xs">
@@ -87,7 +100,7 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
                     <input type="text" id="inventory-search-input" name="search"
                         onkeyup="debounceInventorySearch()"
                         value="<?php echo isset($_GET['search']) ? htmlspecialchars($_GET['search']) : ''; ?>"
-                        placeholder="বইয়ের নাম, লেখক অথবা আইএসবিএন (ISBN) দিয়ে খুঁজুন..."
+                        placeholder="প্রোডাক্টের নাম, লেখক অথবা আইএসবিএন / বারকোড দিয়ে খুঁজুন..."
                         class="w-full bg-white border border-[#d8d3c7] rounded-lg pl-8 pr-3 py-2 text-xs text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-stone-800 font-sans">
                     <svg class="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-stone-400" fill="none"
                         stroke="currentColor" viewBox="0 0 24 24">
@@ -101,7 +114,7 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
                         <option value="all">সব ক্যাটাগরি</option>
                         <?php foreach ($categories as $cat): ?>
                             <option value="<?php echo $cat['id']; ?>" <?php echo (isset($_GET['category']) && $_GET['category'] == $cat['id']) ? 'selected' : ''; ?>>
-                                <?php echo htmlspecialchars($cat['name']); ?>
+                                <?php echo str_repeat('── ', (int)($cat['depth'] ?? 0)) . htmlspecialchars($cat['name']); ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
@@ -114,16 +127,17 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
                     <table class="w-full text-left text-xs border-collapse">
                         <thead class="bg-[#f4f1ea] text-stone-700 uppercase font-mono text-[11px] tracking-wider border-b border-[#e7e3da]">
                             <tr>
-                                <th class="py-3.5 px-5 font-bold">বইয়ের তথ্য</th>
+                                <th class="py-3.5 px-5 font-bold">প্রোডাক্টের তথ্য</th>
                                 <th class="py-3.5 px-5 font-bold">ক্যাটাগরি</th>
                                 <th class="py-3.5 px-5 font-bold">মূল্য</th>
                                 <th class="py-3.5 px-5 font-bold">স্টক স্ট্যাটাস</th>
+                                <th class="py-3.5 px-5 font-bold">ওয়েবসাইট</th>
                                 <th class="py-3.5 px-5 font-bold text-right">অ্যাকশন</th>
                             </tr>
                         </thead>
                         <tbody id="inventory-table-body" class="divide-y divide-[#e7e3da] text-stone-800 font-sans">
                             <?php if (empty($inventory_books)): ?>
-                                <tr><td colspan="5" class="py-16 text-center text-stone-500 font-mono text-xs">কোনো বই পাওয়া যায়নি।</td></tr>
+                                <tr><td colspan="6" class="py-16 text-center text-stone-500 font-mono text-xs">কোনো বই পাওয়া যায়নি।</td></tr>
                             <?php else: ?>
                                 <?php foreach ($inventory_books as $book): 
                                     $has_disc = ($book['discount_price'] > 0 && $book['discount_price'] < $book['sell_price']);
@@ -133,6 +147,7 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
                                     $book_json = htmlspecialchars(json_encode($book, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
                                     $book_slug = (string)($book['slug'] ?? '');
                                     $book_url = !empty($book_slug) ? '/books/' . urlencode($book_slug) : '/book-details.php?id=' . $book['id'];
+                                    $is_web = !isset($book['website']) || (int)$book['website'] === 1;
                                 ?>
                                     <tr class="hover:bg-[#faf8f5] transition-colors">
                                         <td class="py-4 px-5">
@@ -179,6 +194,15 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
                                             <p class="text-[10px] font-mono mt-1 <?php echo $stock_qty <= 0 ? 'text-rose-600 font-bold' : ($stock_qty <= 5 ? 'text-amber-700' : 'text-stone-500'); ?>">
                                                 <?php echo $stock_qty <= 0 ? 'স্টক আউট' : ($stock_qty <= 5 ? 'স্টক সীমিত' : 'ইন স্টক'); ?>
                                             </p>
+                                        </td>
+                                        <td class="py-4 px-5">
+                                            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                                                <div class="relative inline-flex items-center">
+                                                    <input type="checkbox" class="sr-only peer" <?php echo $is_web ? 'checked' : ''; ?> onchange="toggleProductWebsite(<?php echo (int)$book['id']; ?>, 'book', this)">
+                                                    <div class="w-9 h-5 bg-stone-300 rounded-full peer peer-checked:bg-emerald-600 transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+                                                </div>
+                                                <span class="text-[11px] font-mono <?php echo $is_web ? 'text-emerald-700 font-semibold' : 'text-stone-400'; ?>"><?php echo $is_web ? 'দৃশ্যমান' : 'লুকানো'; ?></span>
+                                            </label>
                                         </td>
                                         <td class="py-4 px-5 text-right font-mono">
                                             <div class="flex items-center justify-end gap-1.5">
@@ -264,7 +288,7 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
                                     class="w-full bg-white border border-[#d8d3c7] rounded-lg px-3 py-2 text-stone-900 focus:outline-none focus:border-stone-800">
                                     <option value="">নির্বাচন করুন</option>
                                     <?php foreach ($categories as $cat): ?>
-                                        <option value="<?php echo $cat['id']; ?>"><?php echo htmlspecialchars($cat['name']); ?></option>
+                                        <option value="<?php echo $cat['id']; ?>"><?php echo str_repeat('── ', (int)($cat['depth'] ?? 0)) . htmlspecialchars($cat['name']); ?></option>
                                     <?php endforeach; ?>
                                     <option value="new">+ নতুন ক্যাটাগরি তৈরি করুন</option>
                                 </select>
@@ -478,19 +502,26 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
                     </div>
 
                     <!-- Toggles -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+                        <label class="flex items-center gap-3 p-3 bg-[#faf8f5] border border-[#e7e3da] rounded-xl cursor-pointer hover:bg-[#f4f1ea] transition-colors">
+                            <input type="checkbox" name="website" value="1" class="w-4 h-4 text-emerald-600 rounded border-stone-300 focus:ring-emerald-600" checked>
+                            <div>
+                                <span class="font-mono font-semibold text-stone-900 block text-xs">ওয়েবসাইটে দেখান</span>
+                                <span class="text-[11px] text-stone-500 block">পাবলিক /library পেজে প্রদর্শিত হবে।</span>
+                            </div>
+                        </label>
                         <label class="flex items-center gap-3 p-3 bg-[#faf8f5] border border-[#e7e3da] rounded-xl cursor-pointer hover:bg-[#f4f1ea] transition-colors">
                             <input type="checkbox" name="is_borrowable" value="1" class="w-4 h-4 text-stone-900 rounded border-stone-300 focus:ring-stone-800">
                             <div>
-                                <span class="font-mono font-semibold text-stone-900 block text-xs">মেম্বারশিপে ধারযোগ্য (Borrowable)</span>
-                                <span class="text-[11px] text-stone-500 block">সদস্যরা বইটি পড়ার জন্য ধার নেওয়ার রিকোয়েস্ট করতে পারবে (ডিফল্ট: বন্ধ)।</span>
+                                <span class="font-mono font-semibold text-stone-900 block text-xs">মেম্বারশিপে ধারযোগ্য</span>
+                                <span class="text-[11px] text-stone-500 block">সদস্যরা বইটি ধার নেওয়ার রিকোয়েস্ট করতে পারবে।</span>
                             </div>
                         </label>
                         <label class="flex items-center gap-3 p-3 bg-[#faf8f5] border border-[#e7e3da] rounded-xl cursor-pointer hover:bg-[#f4f1ea] transition-colors">
                             <input type="checkbox" name="is_suggested" value="1" class="w-4 h-4 text-stone-900 rounded border-stone-300 focus:ring-stone-800" checked>
                             <div>
                                 <span class="font-mono font-semibold text-stone-900 block text-xs">হোমপেজে সাজেস্টেড বই</span>
-                                <span class="text-[11px] text-stone-500 block">হোমপেজ ও লাইব্রেরির সাজেস্টেড সেকশনে প্রদর্শিত হবে।</span>
+                                <span class="text-[11px] text-stone-500 block">হোমপেজের সাজেস্টেড সেকশনে প্রদর্শিত হবে।</span>
                             </div>
                         </label>
                     </div>
@@ -595,13 +626,156 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
         </div>
     </div>
 
+    <!-- Edit Inventory Item Modal (Non-Book Products) -->
+    <div id="inventory-item-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-stone-900/40 backdrop-blur-xs">
+        <div class="bg-white border border-[#e7e3da] w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+            <div class="p-5 border-b border-[#e7e3da] flex justify-between items-center bg-[#faf8f5]">
+                <h3 class="text-base font-bold text-stone-900">প্রোডাক্ট সম্পাদনা (Inventory Item)</h3>
+                <button type="button" onclick="closeInventoryItemModal()" class="p-1.5 text-stone-400 hover:text-stone-900 rounded-lg">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                </button>
+            </div>
+            <form id="inventory-item-form" onsubmit="handleInventoryItemSubmit(event)" class="p-6 space-y-4 text-xs overflow-y-auto max-h-[80vh]">
+                <input type="hidden" name="id" id="inv_item_id">
+                <div>
+                    <label class="block text-stone-700 font-bold mb-1.5">প্রোডাক্টের নাম *</label>
+                    <input type="text" name="item_name" id="inv_item_name" required class="w-full bg-[#faf8f5] border border-[#d8d3c7] rounded-lg px-3.5 py-2 text-stone-900 focus:outline-none focus:border-stone-900">
+                </div>
+                <div>
+                    <label class="block text-stone-700 font-bold mb-1.5">ক্যাটাগরি</label>
+                    <select name="item_type" id="inv_item_type" class="w-full bg-[#faf8f5] border border-[#d8d3c7] rounded-lg px-3.5 py-2 text-stone-900 focus:outline-none focus:border-stone-900">
+                        <option value="">নির্বাচন করুন</option>
+                        <?php foreach ($categories as $cat): ?>
+                            <option value="<?php echo $cat['id']; ?>"><?php echo str_repeat('── ', (int)($cat['depth'] ?? 0)) . htmlspecialchars($cat['name']); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-stone-700 font-bold mb-1.5">বিক্রয় মূল্য (৳) *</label>
+                        <input type="number" step="any" min="0" name="sell_price" id="inv_item_price" required class="w-full bg-[#faf8f5] border border-[#d8d3c7] rounded-lg px-3.5 py-2 font-mono text-stone-900 focus:outline-none focus:border-stone-900">
+                    </div>
+                    <div>
+                        <label class="block text-stone-700 font-bold mb-1.5">স্টক পরিমাণ *</label>
+                        <input type="number" min="0" name="quantity" id="inv_item_qty" required class="w-full bg-[#faf8f5] border border-[#d8d3c7] rounded-lg px-3.5 py-2 font-mono text-stone-900 focus:outline-none focus:border-stone-900">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-stone-700 font-bold mb-1.5">প্রোডাক্টের বিবরণ</label>
+                    <textarea name="description" id="inv_item_desc" rows="3" placeholder="ওয়েবসাইটে দেখানোর জন্য সংক্ষিপ্ত বিবরণ..." class="w-full bg-[#faf8f5] border border-[#d8d3c7] rounded-lg px-3.5 py-2 text-stone-900 focus:outline-none focus:border-stone-900"></textarea>
+                </div>
+                <div>
+                    <label class="block text-stone-700 font-bold mb-1.5">প্রোডাক্ট ছবি (WebP-তে রূপান্তর হবে)</label>
+                    <input type="file" name="cover_image" accept="image/*" class="w-full bg-[#faf8f5] border border-[#d8d3c7] rounded-lg px-3 py-2 text-xs">
+                </div>
+                <label class="flex items-center justify-between p-3.5 bg-[#faf8f5] border border-[#e7e3da] rounded-xl cursor-pointer">
+                    <div>
+                        <span class="font-bold text-stone-900 block">ওয়েবসাইটে দেখান</span>
+                        <span class="text-[11px] text-stone-500">চালু থাকলে পাবলিক /library পেজে প্রদর্শিত হবে</span>
+                    </div>
+                    <input type="checkbox" name="website" id="inv_item_website" value="1" class="w-4 h-4 text-emerald-600 rounded border-stone-300">
+                </label>
+                <div class="pt-3 border-t border-[#e7e3da] flex justify-end gap-2.5">
+                    <button type="button" onclick="closeInventoryItemModal()" class="px-4 py-2 bg-[#f4f1ea] text-stone-700 rounded-lg font-semibold hover:bg-[#eae5db]">বাতিল</button>
+                    <button type="submit" id="inv-item-submit-btn" class="px-5 py-2 bg-stone-900 text-white rounded-lg font-semibold hover:bg-stone-800">আপডেট করুন</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script>
         let inventoryState = {
+            tab: 'books',
             search: '',
             category: 'all',
             page: 1,
             limit: 100
         };
+
+        function switchInventoryTab(tab) {
+            inventoryState.tab = tab;
+            const btnBooks = document.getElementById('tab-btn-books');
+            const btnItems = document.getElementById('tab-btn-items');
+            if (tab === 'books') {
+                btnBooks.className = 'px-4 py-2 rounded-lg text-xs font-semibold bg-stone-900 text-white transition-all';
+                btnItems.className = 'px-4 py-2 rounded-lg text-xs font-semibold bg-[#f4f1ea] text-stone-700 hover:bg-[#eae5db] border border-[#d8d3c7] transition-all';
+            } else {
+                btnItems.className = 'px-4 py-2 rounded-lg text-xs font-semibold bg-stone-900 text-white transition-all';
+                btnBooks.className = 'px-4 py-2 rounded-lg text-xs font-semibold bg-[#f4f1ea] text-stone-700 hover:bg-[#eae5db] border border-[#d8d3c7] transition-all';
+            }
+            loadInventory(1);
+        }
+
+        function toggleProductWebsite(id, type, checkbox) {
+            const website = checkbox.checked ? 1 : 0;
+            const labelEl = checkbox.closest('label').querySelector('span');
+            const fd = new FormData();
+            fd.append('id', id);
+            fd.append('type', type);
+            fd.append('website', website);
+
+            fetch('/admin/dashboard/toggle_product_website.php', { method: 'POST', body: fd })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.success) {
+                        if (labelEl) {
+                            labelEl.innerText = website ? 'দৃশ্যমান' : 'লুকানো';
+                            labelEl.className = 'text-[11px] font-mono ' + (website ? 'text-emerald-700 font-semibold' : 'text-stone-400');
+                        }
+                        showToast(data.message);
+                    } else {
+                        checkbox.checked = !checkbox.checked;
+                        showToast(data.message || 'আপডেট ব্যর্থ হয়েছে', true);
+                    }
+                })
+                .catch(() => {
+                    checkbox.checked = !checkbox.checked;
+                    showToast('সার্ভার সমস্যা হয়েছে।', true);
+                });
+        }
+
+        function editInventoryItem(item) {
+            document.getElementById('inv_item_id').value = item.id;
+            document.getElementById('inv_item_name').value = item.item_name || '';
+            document.getElementById('inv_item_type').value = item.item_type || '';
+            document.getElementById('inv_item_price').value = item.sell_price || 0;
+            document.getElementById('inv_item_qty').value = item.quantity || 0;
+            document.getElementById('inv_item_desc').value = item.description || '';
+            document.getElementById('inv_item_website').checked = parseInt(item.website) === 1;
+            const m = document.getElementById('inventory-item-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
+        function closeInventoryItemModal() {
+            const m = document.getElementById('inventory-item-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        function handleInventoryItemSubmit(e) {
+            e.preventDefault();
+            const btn = document.getElementById('inv-item-submit-btn');
+            btn.disabled = true;
+            btn.innerText = 'আপডেট হচ্ছে...';
+            const fd = new FormData(document.getElementById('inventory-item-form'));
+            fetch('/admin/dashboard/process_inventory_item.php', { method: 'POST', body: fd })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.success) {
+                        showToast(data.message);
+                        closeInventoryItemModal();
+                        loadInventory(inventoryState.page);
+                    } else {
+                        showToast(data.message || 'সমস্যা হয়েছে', true);
+                    }
+                })
+                .catch(() => showToast('সার্ভার সমস্যা।', true))
+                .finally(() => {
+                    btn.disabled = false;
+                    btn.innerText = 'আপডেট করুন';
+                });
+        }
 
         function showToast(message, isError = false) {
             const container = document.getElementById('toastContainer');
@@ -643,9 +817,9 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
             inventoryState.category = category;
 
             const tbody = document.getElementById('inventory-table-body');
-            tbody.innerHTML = '<tr><td colspan="5" class="py-16 text-center text-stone-500 font-mono text-xs">লোড হচ্ছে...</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="6" class="py-16 text-center text-stone-500 font-mono text-xs">লোড হচ্ছে...</td></tr>';
 
-            const url = `/admin/dashboard/fetch_inventory.php?page=${page}&limit=${inventoryState.limit}&search=${encodeURIComponent(search)}&category=${encodeURIComponent(category)}`;
+            const url = `/admin/dashboard/fetch_inventory.php?tab=${inventoryState.tab}&page=${page}&limit=${inventoryState.limit}&search=${encodeURIComponent(search)}&category=${encodeURIComponent(category)}`;
 
             fetch(url)
                 .then(r => r.json())
@@ -679,6 +853,7 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
             form.min_stock_level.value = "2";
             form.is_borrowable.checked = false;
             form.is_suggested.checked = true;
+            if (form.website) form.website.checked = true;
             updatePricePreview();
             document.getElementById('add-book-modal').classList.remove('hidden');
             document.getElementById('add-book-modal').classList.add('flex');
@@ -817,6 +992,7 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
             form.description.value = book.description || '';
             form.is_borrowable.checked = parseInt(book.is_borrowable) === 1;
             form.is_suggested.checked = parseInt(book.is_suggested) === 1;
+            if (form.website) form.website.checked = book.website === undefined || parseInt(book.website) === 1;
             updatePricePreview();
         }
 

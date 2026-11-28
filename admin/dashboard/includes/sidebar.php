@@ -67,6 +67,12 @@ if (!isset($pending_membership_requests)) {
             <span>ইনভেন্টরি</span>
         </a>
 
+        <!-- 3b. Categories -->
+        <a href="/admin/categories" id="nav-categories" class="sidebar-link <?php echo $current_page === 'categories' ? 'active text-white font-semibold' : 'text-stone-600 hover:text-stone-900 hover:bg-[#eae5db]'; ?> w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg transition-all">
+            <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" /></svg>
+            <span>ক্যাটাগরি ম্যানেজমেন্ট</span>
+        </a>
+
         <!-- 4. Members -->
         <a href="/admin/members" id="nav-members" class="sidebar-link <?php echo $current_page === 'members' ? 'active text-white font-semibold' : 'text-stone-600 hover:text-stone-900 hover:bg-[#eae5db]'; ?> w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg transition-all">
             <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg>

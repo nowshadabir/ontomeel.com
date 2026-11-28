@@ -6,13 +6,22 @@ require_once __DIR__ . '/includes/helpers.php';
 $is_slug_route = (strpos($_SERVER['REQUEST_URI'] ?? '', '/books/') !== false);
 $path_prefix = $is_slug_route ? '../' : '';
 
-// Get book slug or ID from URL
+// Get book slug, type, or ID from URL
 $slug = isset($_GET['slug']) ? trim($_GET['slug']) : '';
 $book_id = isset($_GET['id']) ? (int) $_GET['id'] : 0;
+$item_type_param = isset($_GET['type']) ? trim($_GET['type']) : 'book';
 
 $book = null;
+$is_inventory_item = ($item_type_param === 'inventory');
 
-if (!empty($slug)) {
+if ($is_inventory_item && $book_id > 0) {
+    $stmt = $pdo->prepare("SELECT i.id, i.item_name AS title, i.slug, i.description, i.sell_price, 0 AS discount_price, i.quantity AS stock_qty, i.cover_image, i.barcode AS isbn, i.item_type AS category_id, c.name AS category_name, '' AS author, '' AS subtitle, '' AS publisher, '' AS publish_year, 'Standard' AS format, 'New' AS book_condition, 'Standard' AS language, 0 AS is_borrowable, 0 AS is_suggested, '' AS photo_2, '' AS photo_3
+                           FROM inventory_items i
+                           LEFT JOIN categories c ON i.item_type = c.id
+                           WHERE i.id = ? AND i.is_active = 1 LIMIT 1");
+    $stmt->execute([$book_id]);
+    $book = $stmt->fetch();
+} elseif (!empty($slug)) {
     // 1. Fetch by slug
     $stmt = $pdo->prepare("SELECT b.*, c.name as category_name 
                           FROM books b 
@@ -215,9 +224,10 @@ include __DIR__ . '/includes/header.php';
                         <button
                             onclick="addToCart(<?php echo htmlspecialchars(json_encode([
                                 'id' => $book['id'], 
+                                'item_type' => $is_inventory_item ? 'Inventory' : 'Book',
                                 'title' => $book['title'],
                                 'price' => (float)$effective_price,
-                                'img' => getBookImage($book['cover_image'] ?? '', $path_prefix),
+                                'img' => !empty($book['cover_image']) ? getBookImage($book['cover_image'], $path_prefix) : ($is_inventory_item ? 'https://images.unsplash.com/photo-1586075010923-2dd4570fb338?q=80&w=400' : getBookImage('', $path_prefix)),
                                 'author' => $book['author']
                             ]), ENT_QUOTES, 'UTF-8'); ?>)"
                             class="flex-1 px-10 py-5 bg-brand-gold text-brand-900 font-bold text-lg rounded-xl shadow-xl shadow-brand-gold/20 hover:bg-brand-900 hover:text-white transition-all duration-500 transform hover:-translate-y-1">

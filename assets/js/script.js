@@ -575,11 +575,12 @@ function addToCart(bookId, addQty = 1) {
 
     if (book) {
         const qtyToAdd = Math.max(1, parseInt(addQty) || 1);
-        const existingIndex = cart.findIndex(item => String(item.id) === String(book.id));
+        const targetType = book.item_type || 'Book';
+        const existingIndex = cart.findIndex(item => String(item.id) === String(book.id) && (item.item_type || 'Book') === targetType);
         if (existingIndex > -1) {
             cart[existingIndex].quantity = (parseInt(cart[existingIndex].quantity) || 1) + qtyToAdd;
         } else {
-            cart.push({ ...book, quantity: qtyToAdd });
+            cart.push({ ...book, item_type: targetType, quantity: qtyToAdd });
         }
         updateCartUI();
 

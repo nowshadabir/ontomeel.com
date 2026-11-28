@@ -21,6 +21,9 @@ Options -Indexes
     # 5. Book details slug rewrite rule: /books/{slug}
     RewriteRule ^books/([^/]+)/?$ book-details.php?slug=$1 [L,QSA]
 
+    # 5b. Public Category Showcase route: /category
+    RewriteRule ^category/?$ category/index.php [L,QSA]
+
     # 6. Admin Section Routes
     RewriteRule ^admin/overview/?$ admin/dashboard/index.php [L,QSA]
     RewriteRule ^admin/dashboard/overview/?$ admin/dashboard/index.php [L,QSA]
@@ -30,6 +33,9 @@ Options -Indexes
 
     RewriteRule ^admin/inventory/?$ admin/dashboard/inventory.php [L,QSA]
     RewriteRule ^admin/dashboard/inventory/?$ admin/dashboard/inventory.php [L,QSA]
+
+    RewriteRule ^admin/categories/?$ admin/dashboard/categories.php [L,QSA]
+    RewriteRule ^admin/dashboard/categories/?$ admin/dashboard/categories.php [L,QSA]
 
     RewriteRule ^admin/members/?$ admin/dashboard/members.php [L,QSA]
     RewriteRule ^admin/dashboard/members/?$ admin/dashboard/members.php [L,QSA]

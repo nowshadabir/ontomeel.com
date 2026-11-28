@@ -135,13 +135,18 @@ try {
                 sendResponse(false, "$title প্রি-অর্ডার এখন আর নেওয়া হচ্ছে না।");
             }
         } else {
-            $stockStmt = $pdo->prepare("SELECT stock_qty, title FROM books WHERE id = ? FOR UPDATE");
+            $itemType = ($item['item_type'] ?? 'Book') === 'Inventory' ? 'Inventory' : 'Book';
+            if ($itemType === 'Inventory') {
+                $stockStmt = $pdo->prepare("SELECT quantity AS stock_qty, item_name AS title FROM inventory_items WHERE id = ? FOR UPDATE");
+            } else {
+                $stockStmt = $pdo->prepare("SELECT stock_qty, title FROM books WHERE id = ? FOR UPDATE");
+            }
             $stockStmt->execute([$itemId]);
             $book = $stockStmt->fetch();
 
             if (!$book || $book['stock_qty'] < $qty) {
                 $pdo->rollBack();
-                $title = $book['title'] ?? 'বইটি';
+                $title = $book['title'] ?? 'প্রোডাক্টটি';
                 $available = (int)($book['stock_qty'] ?? 0);
                 if ($available > 0) {
                     sendResponse(false, "$title স্টকে মাত্র $available টি কপি বাকি আছে।");
@@ -265,13 +270,19 @@ try {
             $pdo->prepare("INSERT INTO order_items (order_id, preorder_id, quantity, unit_price, total_price) VALUES (?, ?, ?, ?, ?)")
                 ->execute([$order_id, $realPoId, $qty, $unit_price, $item_total]);
         } else {
-            $pdo->prepare("INSERT INTO order_items (order_id, book_id, quantity, unit_price, total_price) VALUES (?, ?, ?, ?, ?)")
-                ->execute([$order_id, $itemId, $qty, $unit_price, $item_total]);
+            $itemType = ($item['item_type'] ?? 'Book') === 'Inventory' ? 'Inventory' : 'Book';
+            $pdo->prepare("INSERT INTO order_items (order_id, book_id, quantity, unit_price, total_price, item_type) VALUES (?, ?, ?, ?, ?, ?)")
+                ->execute([$order_id, $itemId, $qty, $unit_price, $item_total, $itemType]);
 
-            $pdo->prepare("UPDATE books SET stock_qty = GREATEST(stock_qty - ?, 0) WHERE id = ?")
-                ->execute([$qty, $itemId]);
+            if ($itemType === 'Inventory') {
+                $pdo->prepare("UPDATE inventory_items SET quantity = GREATEST(quantity - ?, 0) WHERE id = ?")
+                    ->execute([$qty, $itemId]);
+            } else {
+                $pdo->prepare("UPDATE books SET stock_qty = GREATEST(stock_qty - ?, 0) WHERE id = ?")
+                    ->execute([$qty, $itemId]);
+            }
 
-            if ($checkout_type === 'borrow') {
+            if ($checkout_type === 'borrow' && $itemType === 'Book') {
                 $due_date = date('Y-m-d', strtotime('+30 days'));
                 $pdo->prepare("INSERT INTO borrows (member_id, order_id, book_id, due_date, status) VALUES (?, ?, ?, ?, 'Processing')")
                     ->execute([$user_id, $order_id, $itemId, $due_date]);

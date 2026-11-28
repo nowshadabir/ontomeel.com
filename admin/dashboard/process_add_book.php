@@ -167,6 +167,7 @@ try {
     $min_stock_level = isset($_POST['min_stock_level']) && $_POST['min_stock_level'] !== '' ? (int)$_POST['min_stock_level'] : 2;
     $is_borrowable = isset($_POST['is_borrowable']) ? 1 : 0;
     $is_suggested = isset($_POST['is_suggested']) ? 1 : 0;
+    $website = isset($_POST['website']) ? 1 : 0;
     $purchase_price = !empty($_POST['purchase_price']) ? (float)$_POST['purchase_price'] : 0;
     $sell_price = !empty($_POST['sell_price']) ? (float)$_POST['sell_price'] : 0;
     $discount_price = !empty($_POST['discount_price']) ? (float)$_POST['discount_price'] : 0;
@@ -306,7 +307,7 @@ try {
             title=?, title_en=?, slug=?, subtitle=?, description=?, category_id=?, genre=?, language=?, 
             author=?, author_en=?, co_author=?, publisher=?, publish_year=?, edition=?, isbn=?, 
             format=?, page_count=?, book_condition=?, shelf_location=?, rack_number=?, 
-            stock_qty=?, min_stock_level=?, is_borrowable=?, is_suggested=?, 
+            stock_qty=?, min_stock_level=?, is_borrowable=?, is_suggested=?, website=?, 
             purchase_price=?, sell_price=?, discount_price=?, supplier_name=?, supplier_contact=?";
 
         $params = [
@@ -334,6 +335,7 @@ try {
             $min_stock_level,
             $is_borrowable,
             $is_suggested,
+            $website,
             $purchase_price,
             $sell_price,
             $discount_price,
@@ -381,14 +383,14 @@ try {
             title, title_en, slug, subtitle, description, category_id, genre, language, 
             author, author_en, co_author, publisher, publish_year, edition, isbn, 
             format, page_count, book_condition, shelf_location, rack_number, 
-            stock_qty, min_stock_level, is_borrowable, is_suggested, 
+            stock_qty, min_stock_level, is_borrowable, is_suggested, website, 
             purchase_price, sell_price, discount_price, supplier_name, supplier_contact, 
             cover_image, photo_2, photo_3, is_active, created_at, item_type
         ) VALUES (
             ?, ?, ?, ?, ?, ?, ?, ?, 
             ?, ?, ?, ?, ?, ?, ?, 
             ?, ?, ?, ?, ?, 
-            ?, ?, ?, ?, 
+            ?, ?, ?, ?, ?, 
             ?, ?, ?, ?, ?, 
             ?, ?, ?, 1, NOW(), 'Book'
         )";
@@ -419,6 +421,7 @@ try {
             $min_stock_level,
             $is_borrowable,
             $is_suggested,
+            $website,
             $purchase_price,
             $sell_price,
             $discount_price,

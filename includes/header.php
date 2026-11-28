@@ -144,8 +144,8 @@ else: ?>
 
                     <!-- Desktop Menu -->
                     <div class="hidden md:flex items-center space-x-8">
-                        <!-- <a href="<?php echo $path_prefix ?? ''; ?>category/index.php"
-                            class="text-[15px] font-medium <?php echo($nav_class ?? '') == 'glass-dark' ? 'text-gray-300' : 'text-brand-800'; ?> hover:text-brand-gold transition-colors">ক্যাটাগরি</a> -->
+                        <a href="<?php echo $path_prefix ?? ''; ?>category/index.php"
+                            class="text-[15px] font-medium <?php echo($nav_class ?? '') == 'glass-dark' ? 'text-gray-300' : 'text-brand-800'; ?> hover:text-brand-gold transition-colors">ক্যাটাগরি</a>
                         <a href="<?php echo $path_prefix ?? ''; ?>library/index.php"
                             class="text-[15px] font-medium <?php echo($nav_class ?? '') == 'glass-dark' ? 'text-gray-300' : 'text-brand-800'; ?> hover:text-brand-gold transition-colors">কিউরেশন</a>
                         <a href="<?php echo $path_prefix ?? ''; ?>membership/index.php"
@@ -275,7 +275,7 @@ else: ?>
                     <span class="font-anek font-semibold">হোম পেজ</span>
                 </a>
 
-                <!-- <a href="<?php echo $path_prefix ?? ''; ?>category/index.php" onclick="toggleMobileMenu()"
+                <a href="<?php echo $path_prefix ?? ''; ?>category/index.php" onclick="toggleMobileMenu()"
                     class="flex items-center gap-4 px-4 py-3.5 rounded-xl text-brand-900 hover:bg-brand-gold/10 hover:text-brand-gold transition-all group">
                     <span
                         class="w-8 h-8 flex items-center justify-center rounded-lg bg-gray-50 group-hover:bg-brand-gold/20 transition-colors">
@@ -285,7 +285,7 @@ else: ?>
                         </svg>
                     </span>
                     <span class="font-anek font-semibold">ক্যাটাগরি</span>
-                </a> -->
+                </a>
 
                 <a href="<?php echo $path_prefix ?? ''; ?>library/index.php" onclick="toggleMobileMenu()"
                     class="flex items-center gap-4 px-4 py-3.5 rounded-xl text-brand-900 hover:bg-brand-gold/10 hover:text-brand-gold transition-all group">
