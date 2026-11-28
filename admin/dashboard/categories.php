@@ -20,7 +20,7 @@ function renderAdminCategoryTree(array $nodes, int $depth = 0): void
         $hasChildren = !empty($node['children']);
         $id = (int)$node['id'];
         $isWeb = (int)$node['website'] === 1;
-        $indentPx = $depth * 28;
+        $indentPx = min($depth * 24, 96);
         $nodeJson = htmlspecialchars(json_encode([
             'id' => $id,
             'name' => $node['name'],
@@ -32,12 +32,15 @@ function renderAdminCategoryTree(array $nodes, int $depth = 0): void
             'image' => $node['image'] ?? ''
         ], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
         ?>
-        <div class="cat-tree-node border-b border-[#e7e3da] last:border-b-0" data-cat-id="<?php echo $id; ?>" data-cat-name="<?php echo htmlspecialchars(strtolower($node['name'] . ' ' . $node['slug'])); ?>">
-            <div class="flex flex-wrap items-center justify-between gap-3 py-3.5 px-5 hover:bg-[#faf8f5] transition-colors" style="padding-left: <?php echo 20 + $indentPx; ?>px;">
-                <!-- Left: Tree connector + Expand toggle + Image + Name -->
-                <div class="flex items-center gap-3 min-w-0 flex-1">
+        <div class="cat-tree-node border-b border-[#e7e3da] last:border-b-0" draggable="true" data-cat-id="<?php echo $id; ?>" data-cat-name="<?php echo htmlspecialchars(strtolower($node['name'] . ' ' . $node['slug'])); ?>">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 py-3.5 px-3.5 sm:px-5 hover:bg-[#faf8f5] transition-colors" style="<?php echo $depth > 0 ? 'padding-left: ' . (14 + $indentPx) . 'px;' : ''; ?>">
+                <!-- Left: Drag Handle + Tree connector + Expand toggle + Image + Name -->
+                <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 w-full md:flex-1">
+                    <span class="drag-handle cursor-grab active:cursor-grabbing text-stone-400 hover:text-stone-700 p-1 select-none shrink-0" title="টেনে সিরিয়াল পরিবর্তন করুন">
+                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path d="M7 2a2 2 0 10.001 4.001A2 2 0 007 2zm0 6a2 2 0 10.001 4.001A2 2 0 007 8zm0 6a2 2 0 10.001 4.001A2 2 0 007 14zm6-8a2 2 0 10-.001-4.001A2 2 0 0013 6zm0 2a2 2 0 10.001 4.001A2 2 0 0013 8zm0 6a2 2 0 10.001 4.001A2 2 0 0013 14z"/></svg>
+                    </span>
                     <?php if ($depth > 0): ?>
-                        <span class="text-stone-300 font-mono text-sm select-none shrink-0">└─</span>
+                        <span class="text-stone-300 font-mono text-xs sm:text-sm select-none shrink-0">└─</span>
                     <?php endif; ?>
 
                     <?php if ($hasChildren): ?>
@@ -48,12 +51,12 @@ function renderAdminCategoryTree(array $nodes, int $depth = 0): void
                             </svg>
                         </button>
                     <?php else: ?>
-                        <span class="w-6 h-6 flex items-center justify-center text-stone-300 shrink-0">
+                        <span class="w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center text-stone-300 shrink-0">
                             <span class="w-1.5 h-1.5 rounded-full bg-stone-300"></span>
                         </span>
                     <?php endif; ?>
 
-                    <div class="w-10 h-10 rounded-lg bg-[#f4f1ea] border border-[#d8d3c7] overflow-hidden flex items-center justify-center shrink-0">
+                    <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-[#f4f1ea] border border-[#d8d3c7] overflow-hidden flex items-center justify-center shrink-0">
                         <?php if (!empty($node['image'])): ?>
                             <img src="/admin/assets/category-images/<?php echo htmlspecialchars($node['image']); ?>" alt="" class="w-full h-full object-cover">
                         <?php else: ?>
@@ -61,8 +64,8 @@ function renderAdminCategoryTree(array $nodes, int $depth = 0): void
                         <?php endif; ?>
                     </div>
 
-                    <div class="min-w-0">
-                        <div class="flex items-center gap-2 flex-wrap">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
                             <span class="font-bold text-sm text-stone-900 truncate"><?php echo htmlspecialchars($node['name']); ?></span>
                             <?php if ($depth === 0): ?>
                                 <span class="px-1.5 py-0.5 bg-stone-900 text-white rounded text-[10px] font-mono">Root</span>
@@ -70,15 +73,15 @@ function renderAdminCategoryTree(array $nodes, int $depth = 0): void
                                 <span class="px-1.5 py-0.5 bg-[#f4f1ea] text-stone-600 border border-[#ded8cc] rounded text-[10px] font-mono">Level <?php echo $depth + 1; ?></span>
                             <?php endif; ?>
                             <?php if ($hasChildren): ?>
-                                <span class="px-1.5 py-0.5 bg-amber-50 text-amber-800 border border-amber-200 rounded text-[10px] font-mono">
+                                <span class="px-1.5 py-0.5 bg-amber-50 text-amber-800 border border-amber-200 rounded text-[10px] font-mono whitespace-nowrap">
                                     <?php echo bn_num(count($node['children'])); ?>টি সাব
                                 </span>
                             <?php endif; ?>
                         </div>
-                        <div class="flex items-center gap-2 mt-0.5 text-[11px] font-mono text-stone-500">
-                            <span>/<?php echo htmlspecialchars($node['slug']); ?></span>
-                            <span>•</span>
-                            <span>মোট প্রোডাক্ট: <strong class="text-stone-800"><?php echo bn_num($node['total_count']); ?></strong>
+                        <div class="flex items-center flex-wrap gap-x-2 gap-y-0.5 mt-0.5 text-[11px] font-mono text-stone-500">
+                            <span class="truncate max-w-[140px] sm:max-w-none">/<?php echo htmlspecialchars($node['slug']); ?></span>
+                            <span class="hidden sm:inline">•</span>
+                            <span class="whitespace-nowrap">মোট প্রোডাক্ট: <strong class="text-stone-800"><?php echo bn_num($node['total_count']); ?></strong>
                                 (বই <?php echo bn_num($node['direct_book_count']); ?>, আইটেম <?php echo bn_num($node['direct_item_count']); ?>)
                             </span>
                         </div>
@@ -86,7 +89,7 @@ function renderAdminCategoryTree(array $nodes, int $depth = 0): void
                 </div>
 
                 <!-- Right: Website Toggle + Actions -->
-                <div class="flex items-center gap-3 shrink-0">
+                <div class="flex flex-wrap items-center justify-between md:justify-end gap-2 sm:gap-2.5 w-full md:w-auto shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-[#f0ece3]">
                     <label class="inline-flex items-center gap-2 cursor-pointer select-none px-2.5 py-1.5 rounded-lg border border-[#e7e3da] bg-[#faf8f5] hover:bg-[#f4f1ea] transition-colors" title="ওয়েবসাইটে দেখানো হবে কিনা">
                         <span class="text-[11px] font-mono <?php echo $isWeb ? 'text-emerald-700 font-semibold' : 'text-stone-500'; ?>" id="web-label-<?php echo $id; ?>">
                             <?php echo $isWeb ? 'ওয়েব: চালু' : 'ওয়েব: বন্ধ'; ?>
@@ -97,21 +100,23 @@ function renderAdminCategoryTree(array $nodes, int $depth = 0): void
                         </div>
                     </label>
 
-                    <button type="button" onclick="openAddCategoryModal(<?php echo $id; ?>)"
-                        class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#f4f1ea] hover:bg-[#eae5db] border border-[#d8d3c7] text-stone-800 rounded-lg text-[11px] font-semibold transition-colors">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
-                        <span>সাব-ক্যাটাগরি</span>
-                    </button>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="openAddCategoryModal(<?php echo $id; ?>)"
+                            class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#f4f1ea] hover:bg-[#eae5db] border border-[#d8d3c7] text-stone-800 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
+                            <span>সাব-ক্যাটাগরি</span>
+                        </button>
 
-                    <button type="button" onclick='openEditCategoryModal(<?php echo $nodeJson; ?>)'
-                        class="p-1.5 text-stone-600 hover:text-stone-900 hover:bg-[#eae5db] rounded-lg transition-colors" title="সম্পাদনা">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
-                    </button>
+                        <button type="button" onclick='openEditCategoryModal(<?php echo $nodeJson; ?>)'
+                            class="p-1.5 text-stone-600 hover:text-stone-900 hover:bg-[#eae5db] rounded-lg transition-colors" title="সম্পাদনা">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" /></svg>
+                        </button>
 
-                    <button type="button" onclick="deleteCategory(<?php echo $id; ?>, '<?php echo htmlspecialchars(addslashes($node['name']), ENT_QUOTES); ?>')"
-                        class="p-1.5 text-stone-600 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors" title="মুছে ফেলুন">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
-                    </button>
+                        <button type="button" onclick="deleteCategory(<?php echo $id; ?>, '<?php echo htmlspecialchars(addslashes($node['name']), ENT_QUOTES); ?>')"
+                            class="p-1.5 text-stone-600 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors" title="মুছে ফেলুন">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -289,6 +294,85 @@ function renderAdminCategoryTree(array $nodes, int $depth = 0): void
     <div id="toastContainer" class="fixed bottom-6 right-6 z-50 flex flex-col gap-2"></div>
 
     <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            let draggedNode = null;
+
+            async function saveContainerOrder(container) {
+                if (!container) return;
+                const orderedIds = Array.from(container.children)
+                    .filter(el => el.classList.contains('cat-tree-node'))
+                    .map(el => parseInt(el.dataset.catId, 10))
+                    .filter(id => id > 0);
+                if (orderedIds.length === 0) return;
+
+                try {
+                    const fd = new FormData();
+                    fd.append('action', 'reorder');
+                    fd.append('order', JSON.stringify(orderedIds));
+                    const res = await fetch('/admin/dashboard/process_category.php', { method: 'POST', body: fd });
+                    const data = await res.json();
+                    if (data.success) {
+                        showToast(data.message);
+                    } else {
+                        showToast(data.message || 'সিরিয়াল সেভ করতে সমস্যা হয়েছে', true);
+                    }
+                } catch (err) {
+                    showToast('সার্ভার সমস্যা হয়েছে।', true);
+                }
+            }
+
+            document.querySelectorAll('.cat-tree-node').forEach(node => {
+                node.addEventListener('dragstart', (e) => {
+                    if (e.target.closest('button, input, a, label')) {
+                        e.preventDefault();
+                        return;
+                    }
+                    e.stopPropagation();
+                    draggedNode = node;
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', node.dataset.catId);
+                    setTimeout(() => node.classList.add('opacity-50', 'bg-amber-50/60'), 0);
+                });
+
+                node.addEventListener('dragover', (e) => {
+                    if (!draggedNode || draggedNode === node) return;
+                    if (draggedNode.parentElement !== node.parentElement) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    e.dataTransfer.dropEffect = 'move';
+
+                    const rect = node.getBoundingClientRect();
+                    const insertBefore = (e.clientY - rect.top) < (rect.height / 2);
+                    const parent = node.parentElement;
+                    if (insertBefore) {
+                        if (node.previousElementSibling !== draggedNode) {
+                            parent.insertBefore(draggedNode, node);
+                        }
+                    } else {
+                        if (node.nextElementSibling !== draggedNode) {
+                            parent.insertBefore(draggedNode, node.nextSibling);
+                        }
+                    }
+                });
+
+                node.addEventListener('drop', (e) => {
+                    if (!draggedNode || draggedNode.parentElement !== node.parentElement) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                });
+
+                node.addEventListener('dragend', (e) => {
+                    e.stopPropagation();
+                    node.classList.remove('opacity-50', 'bg-amber-50/60');
+                    if (draggedNode === node) {
+                        const parent = node.parentElement;
+                        draggedNode = null;
+                        saveContainerOrder(parent);
+                    }
+                });
+            });
+        });
+
         let slugManuallyEdited = false;
         document.getElementById('cat_form_slug').addEventListener('input', () => { slugManuallyEdited = true; });
 

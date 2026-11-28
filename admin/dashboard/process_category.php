@@ -136,6 +136,25 @@ try {
         exit();
     }
 
+    if ($action === 'reorder') {
+        $orderJson = $_POST['order'] ?? '[]';
+        $ids = json_decode($orderJson, true);
+        if (!is_array($ids) || empty($ids)) {
+            throw new Exception('অবৈধ অর্ডার ডেটা');
+        }
+        $pdo->beginTransaction();
+        $stmt = $pdo->prepare("UPDATE categories SET sort_order = ? WHERE id = ?");
+        foreach ($ids as $idx => $catId) {
+            $cid = (int)$catId;
+            if ($cid > 0) {
+                $stmt->execute([(int)$idx, $cid]);
+            }
+        }
+        $pdo->commit();
+        echo json_encode(['success' => true, 'message' => 'ক্যাটাগরির সিরিয়াল আপডেট করা হয়েছে।']);
+        exit();
+    }
+
     if ($action === 'delete') {
         $id = (int)($_POST['id'] ?? 0);
         if ($id <= 0) {
