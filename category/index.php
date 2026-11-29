@@ -42,47 +42,90 @@ if ($activeParentNode) {
 }
 $page_keywords = 'ক্যাটাগরি, সাব-ক্যাটাগরি, বই, স্টেশনারি, লাইফস্টাইল, অন্ত্যমিল, Book Categories';
 
+$additional_head = '
+<style>
+    .cat-hero-title {
+        font-size: clamp(1.65rem, 1.15rem + 2.1vw, 2.5rem);
+        line-height: 1.2;
+        text-wrap: balance;
+    }
+    .cat-hero-subtitle {
+        line-height: 1.65;
+        text-wrap: pretty;
+        max-width: 52ch;
+    }
+    .cat-breadcrumb > ol {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+    .cat-breadcrumb > ol > li + li::before {
+        content: "/" / "";
+        margin-inline-end: 0.4rem;
+        color: #a8a29e;
+    }
+    .cat-breadcrumb a:focus-visible {
+        outline: 2px solid #d4af37;
+        outline-offset: 2px;
+        border-radius: 4px;
+    }
+</style>';
+
 include '../includes/header.php';
 ?>
 
-<!-- Minimal Compact Header -->
-<section class="pt-28 sm:pt-30 pb-7 sm:pb-9 bg-brand-900 relative border-b border-stone-800/80">
-    <div class="absolute inset-0 overflow-hidden pointer-events-none">
-        <div class="mesh-gradient absolute inset-0 opacity-25"></div>
+<!-- Minimal Editorial Warm Ivory Hero -->
+<section class="pt-28 sm:pt-32 pb-8 sm:pb-10 bg-gradient-to-b from-white via-[#fcfaf6] to-[#faf8f5] relative border-b border-stone-200/80 overflow-hidden">
+    <div class="absolute inset-0 pointer-events-none" aria-hidden="true">
+        <div class="absolute -top-24 left-1/2 -translate-x-1/2 w-[36rem] h-[16rem] rounded-full bg-brand-gold/10 blur-3xl"></div>
     </div>
-    <div class="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+
+    <div class="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center font-anek">
         <?php if ($activeParentNode): ?>
-            <!-- Breadcrumb -->
-            <nav class="flex items-center justify-center flex-wrap gap-1.5 text-[11px] text-stone-400 font-anek mb-2.5">
-                <a href="index.php" class="hover:text-brand-gold transition-colors">সব ক্যাটাগরি</a>
-                <?php foreach ($breadcrumb as $idx => $bc):
-                    $isLast = ($idx === count($breadcrumb) - 1);
-                    $bcParam = !empty($bc['slug']) ? $bc['slug'] : $bc['id'];
-                ?>
-                    <span>/</span>
-                    <?php if ($isLast): ?>
-                        <span class="text-brand-gold font-bold"><?php echo htmlspecialchars($bc['name']); ?></span>
-                    <?php else: ?>
-                        <a href="?parent=<?php echo urlencode($bcParam); ?>" class="hover:text-brand-gold transition-colors"><?php echo htmlspecialchars($bc['name']); ?></a>
-                    <?php endif; ?>
-                <?php endforeach; ?>
+            <nav aria-label="Breadcrumbs" class="cat-breadcrumb text-xs text-stone-500 mb-3">
+                <ol>
+                    <li>
+                        <a href="index.php" class="hover:text-brand-900 hover:underline transition-colors">সব ক্যাটাগরি</a>
+                    </li>
+                    <?php foreach ($breadcrumb as $idx => $bc):
+                        $isLast = ($idx === count($breadcrumb) - 1);
+                        $bcParam = !empty($bc['slug']) ? $bc['slug'] : $bc['id'];
+                    ?>
+                        <li>
+                            <?php if ($isLast): ?>
+                                <a href="?parent=<?php echo urlencode($bcParam); ?>" aria-current="page" class="font-bold text-brand-900 underline decoration-brand-gold/70 underline-offset-4">
+                                    <?php echo htmlspecialchars($bc['name']); ?>
+                                </a>
+                            <?php else: ?>
+                                <a href="?parent=<?php echo urlencode($bcParam); ?>" class="hover:text-brand-900 hover:underline transition-colors">
+                                    <?php echo htmlspecialchars($bc['name']); ?>
+                                </a>
+                            <?php endif; ?>
+                        </li>
+                    <?php endforeach; ?>
+                </ol>
             </nav>
-            <h1 class="text-2xl sm:text-3xl font-anek font-extrabold text-white mb-2">
+
+            <h1 class="cat-hero-title font-serif font-extrabold text-brand-900 tracking-tight mb-2.5">
                 <?php echo htmlspecialchars($activeParentNode['name']); ?>
             </h1>
-            <p class="text-stone-300 max-w-lg mx-auto text-xs font-light leading-relaxed font-anek">
-                <?php echo htmlspecialchars($activeParentNode['description'] ?: 'নিচে থেকে পছন্দের সাব-ক্যাটাগরি বেছে নিন অথবা এই ক্যাটাগরির সব প্রোডাক্ট দেখুন।'); ?>
+            <p class="cat-hero-subtitle mx-auto text-xs sm:text-sm text-stone-500">
+                <?php echo htmlspecialchars($activeParentNode['description'] ?: 'নিচে থেকে পছন্দের সাব-ক্যাটাগরি বেছে নিন অথবা এই ক্যাটাগরির সব প্রোডাক্ট একসাথে দেখুন।'); ?>
             </p>
         <?php else: ?>
-            <span class="inline-flex items-center gap-1.5 text-brand-gold text-[10px] font-bold uppercase tracking-[0.25em] font-anek mb-1.5">
-                আপনার পছন্দের বিষয়
-            </span>
-            <h1 class="text-2xl sm:text-3xl font-anek font-extrabold text-white mb-2">
-                প্রোডাক্ট ক্যাটাগরি
+
+            <h1 class="cat-hero-title font-serif font-extrabold text-brand-900 tracking-tight mb-2.5">
+                বই ও প্রোডাক্ট ক্যাটাগরি
             </h1>
-            <p class="text-stone-300 max-w-lg mx-auto text-xs font-light leading-relaxed font-anek">
-                যেকোনো ক্যাটাগরিতে ক্লিক করে তার সাব-ক্যাটাগরি বা সরাসরি কালেকশন দেখুন।
+            <p class="cat-hero-subtitle mx-auto text-xs sm:text-sm text-stone-500 mb-5">
+                গল্প, উপন্যাস, স্টেশনারি ও লাইফস্টাইল—বিষয় অনুযায়ী আপনার পছন্দের কালেকশন খুঁজে নিন।
             </p>
+
         <?php endif; ?>
     </div>
 </section>

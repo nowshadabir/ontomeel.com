@@ -225,47 +225,51 @@ if (!function_exists('bn_num')) {
 .autocomplete-scroll::-webkit-scrollbar-thumb { background: #d6d3d1; border-radius: 8px; }
 .cat-sidebar-scroll::-webkit-scrollbar { width: 4px; }
 .cat-sidebar-scroll::-webkit-scrollbar-thumb { background: #e7e5e4; border-radius: 8px; }
+.lib-hero-title {
+    font-size: clamp(1.5rem, 1.1rem + 1.8vw, 2.25rem);
+    line-height: 1.2;
+    text-wrap: balance;
+}
+.lib-hero-subtitle {
+    line-height: 1.65;
+    text-wrap: pretty;
+    max-width: 52ch;
+}
 </style>
 
-<!-- Minimal Compact Search Header -->
-<section class="pt-28 sm:pt-30 pb-6 sm:pb-8 bg-brand-900 relative border-b border-stone-800/80">
-    <div class="absolute inset-0 overflow-hidden pointer-events-none">
-        <div class="mesh-gradient absolute inset-0 opacity-25"></div>
+<!-- Minimal Editorial Warm Ivory Hero + Search -->
+<section class="pt-28 sm:pt-32 pb-8 sm:pb-10 bg-gradient-to-b from-white via-[#fcfaf6] to-[#faf8f5] relative border-b border-stone-200/80">
+    <div class="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
+        <div class="absolute -top-24 left-1/2 -translate-x-1/2 w-[36rem] h-[16rem] rounded-full bg-brand-gold/10 blur-3xl"></div>
     </div>
 
-    <div class="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="text-center mb-4">
-            <span class="inline-flex items-center gap-1.5 text-brand-gold text-[10px] font-bold uppercase tracking-[0.25em] font-anek">
-                অন্ত্যমিল কিউরেশন ও শপ
-            </span>
-        </div>
+    <div class="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center font-anek">
 
-        <!-- Slim Minimal Search Bar -->
-        <div class="relative max-w-2xl mx-auto z-30">
-            <div class="bg-white/95 backdrop-blur-md rounded-xl p-1 shadow-xl border border-white/10 flex flex-col sm:flex-row items-center gap-1">
-                <div class="w-full sm:w-auto relative flex-shrink-0">
-                    <select id="searchScopeSelect" onchange="onScopeChange()"
-                        class="w-full sm:w-auto appearance-none bg-[#faf8f5] hover:bg-stone-100 text-brand-900 font-anek text-xs font-bold rounded-lg pl-3 pr-7 py-2 focus:outline-none cursor-pointer border border-stone-200/70">
-                        <option value="all" <?php echo $search_by === 'all' ? 'selected' : ''; ?>>সার্বিক</option>
-                        <option value="title" <?php echo $search_by === 'title' ? 'selected' : ''; ?>>নাম</option>
-                        <option value="author" <?php echo $search_by === 'author' ? 'selected' : ''; ?>>লেখক</option>
-                        <option value="publisher" <?php echo $search_by === 'publisher' ? 'selected' : ''; ?>>প্রকাশক</option>
-                        <option value="isbn" <?php echo $search_by === 'isbn' ? 'selected' : ''; ?>>আইএসবিএন</option>
-                    </select>
-                    <div class="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-stone-400 text-[9px]">▼</div>
-                </div>
+        <h1 class="lib-hero-title font-serif font-extrabold text-brand-900 tracking-tight mb-2">
+            <?php echo $resolved_cat_row ? htmlspecialchars($resolved_cat_row['name']) : 'সংগ্রহশালা ও বুকশপ'; ?>
+        </h1>
+        <p class="lib-hero-subtitle mx-auto text-xs sm:text-sm text-stone-500 mb-5">
+            বই, লেখক, স্টেশনারি কিংবা লাইফস্টাইল প্রোডাক্ট—এক জায়গায় খুঁজুন আমাদের সম্পূর্ণ সংগ্রহশালা।
+        </p>
 
-                <div class="relative flex-1 w-full">
-                    <input type="text" id="librarySearchInput"
+        <!-- Slim Editorial Search Bar -->
+        <div class="relative max-w-2xl mx-auto z-30 text-left">
+            <div class="bg-white rounded-2xl p-1.5 shadow-lg shadow-stone-900/5 border border-stone-200/90 focus-within:border-brand-gold transition-colors flex items-center gap-1.5">
+                <span class="pl-2.5 text-stone-400 shrink-0" aria-hidden="true">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                </span>
+
+                <div class="relative flex-1 min-w-0">
+                    <input type="text" id="librarySearchInput" aria-label="Search books and products"
                         value="<?php echo htmlspecialchars($raw_search, ENT_QUOTES, 'UTF-8'); ?>"
                         oninput="onSearchInput(event)"
                         onkeydown="onSearchKeyDown(event)"
                         placeholder="বই বা প্রোডাক্ট খুঁজুন..."
                         autocomplete="off"
-                        class="w-full bg-transparent border-0 px-3 py-1.5 text-brand-900 placeholder-stone-400 focus:outline-none font-anek text-xs sm:text-sm">
-                    <div class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                        class="w-full bg-transparent border-0 px-2 py-2 text-brand-900 placeholder-stone-400 focus:outline-none font-anek text-xs sm:text-sm">
+                    <div class="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
                         <button type="button" id="clearSearchBtn" onclick="clearLibrarySearch()"
-                            class="<?php echo empty($raw_search) ? 'hidden' : ''; ?> text-stone-400 hover:text-brand-900 p-1 rounded-full transition-colors" title="মুছে ফেলুন">
+                            class="<?php echo empty($raw_search) ? 'hidden' : ''; ?> text-stone-400 hover:text-brand-900 p-1 rounded-full transition-colors" title="মুছে ফেলুন" aria-label="Clear search">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                         </button>
                         <svg id="search-spinner" class="w-3.5 h-3.5 hidden animate-spin text-brand-gold" viewBox="0 0 24 24">
@@ -276,8 +280,7 @@ if (!function_exists('bn_num')) {
                 </div>
 
                 <button type="button" onclick="triggerSearchNow()"
-                    class="w-full sm:w-auto px-4 py-2 bg-brand-gold hover:bg-amber-400 text-brand-900 font-anek font-bold text-xs rounded-lg transition-all flex items-center justify-center gap-1.5 flex-shrink-0">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    class="px-4 sm:px-5 py-2 sm:py-2.5 bg-brand-900 hover:bg-brand-gold text-white hover:text-brand-900 font-anek font-bold text-xs rounded-xl transition-all flex items-center justify-center gap-1.5 shrink-0">
                     <span>খুঁজুন</span>
                 </button>
             </div>
@@ -644,7 +647,7 @@ if (!function_exists('bn_num')) {
     }
 
     function onScopeChange() {
-        searchState.search_by = searchScopeSelect.value;
+        if (searchScopeSelect) searchState.search_by = searchScopeSelect.value;
         fetchPage(1);
     }
 
@@ -716,7 +719,7 @@ if (!function_exists('bn_num')) {
     function resetAllFilters() {
         searchState = { search: '', search_by: 'all', category: 'all', product_type: 'all', stock: 'all', borrowable: 'all', min_price: '', max_price: '', sort: 'relevance', page: 1 };
         searchInput.value = '';
-        searchScopeSelect.value = 'all';
+        if (searchScopeSelect) searchScopeSelect.value = 'all';
         clearSearchBtn.classList.add('hidden');
         document.getElementById('filterCategory').value = 'all';
         document.getElementById('filterStock').value = 'all';
