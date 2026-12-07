@@ -793,11 +793,19 @@ if (!function_exists('bn_num')) {
         activeFiltersBadge.classList.toggle('hidden', count === 0);
     }
 
+    let autocompleteController = null;
+
     async function fetchAutocomplete(query) {
+        if (autocompleteController) autocompleteController.abort();
+        autocompleteController = new AbortController();
+        const { signal } = autocompleteController;
         try {
             const params = new URLSearchParams({ search: query, search_by: searchState.search_by, mode: 'autocomplete', limit: 6 });
-            const res = await fetch(`fetch_books.php?${params.toString()}`);
+            const res = await fetch(`fetch_books.php?${params.toString()}`, { signal });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const data = await res.json();
+            // Ignore responses for a query the user has already changed
+            if (query !== searchInput.value.trim()) return;
             if (data.success && data.books && data.books.length > 0) {
                 autocompleteResults.innerHTML = data.books.map(book => {
                     const isOut = parseInt(book.stock_qty) <= 0;
@@ -821,6 +829,7 @@ if (!function_exists('bn_num')) {
                 hideAutocomplete();
             }
         } catch (err) {
+            if (err.name === 'AbortError') return;
             hideAutocomplete();
         }
     }
@@ -829,15 +838,100 @@ if (!function_exists('bn_num')) {
         if (autocompleteDropdown) autocompleteDropdown.classList.add('hidden');
     }
 
+    // ---- Result fetching: latest request wins, small in-memory cache, delayed loader ----
+    const RESULT_CACHE_MAX = 30;
+    const RESULT_CACHE_TTL = 60 * 1000;
+    const resultCache = new Map();
+    const inflightPrefetch = new Map();
+    let pageController = null;
+    let loaderTimer = null;
+
+    function buildApiParams(state, pageNum) {
+        return new URLSearchParams({
+            search: state.search,
+            search_by: state.search_by,
+            category: state.category,
+            product_type: state.product_type,
+            stock: state.stock,
+            borrowable: state.borrowable,
+            min_price: state.min_price,
+            max_price: state.max_price,
+            sort: state.sort,
+            page: pageNum,
+            limit: itemsPerPage
+        }).toString();
+    }
+
+    function getCachedResult(key) {
+        const hit = resultCache.get(key);
+        if (!hit) return null;
+        if (Date.now() - hit.time > RESULT_CACHE_TTL) { resultCache.delete(key); return null; }
+        return hit.data;
+    }
+
+    function setCachedResult(key, data) {
+        resultCache.delete(key);
+        resultCache.set(key, { data, time: Date.now() });
+        if (resultCache.size > RESULT_CACHE_MAX) resultCache.delete(resultCache.keys().next().value);
+    }
+
+    async function requestResults(key, signal) {
+        const cached = getCachedResult(key);
+        if (cached) return cached;
+        if (inflightPrefetch.has(key)) return inflightPrefetch.get(key);
+        const res = await fetch(`fetch_books.php?${key}`, { signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        setCachedResult(key, data);
+        return data;
+    }
+
+    // Warm the cache when the user hovers a category (results usually ready by click time)
+    function prefetchCategory(catVal) {
+        const key = buildApiParams({ ...searchState, category: catVal }, 1);
+        if (getCachedResult(key) || inflightPrefetch.has(key)) return;
+        const p = fetch(`fetch_books.php?${key}`)
+            .then(res => { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.json(); })
+            .then(data => { setCachedResult(key, data); return data; })
+            .finally(() => inflightPrefetch.delete(key));
+        p.catch(() => {});
+        inflightPrefetch.set(key, p);
+    }
+
+    document.addEventListener('pointerenter', (e) => {
+        const btn = e.target.closest && e.target.closest('.cat-tree-btn');
+        if (btn && btn.dataset.catBtn) prefetchCategory(btn.dataset.catBtn);
+    }, true);
+
+    function showLoading() {
+        clearTimeout(loaderTimer);
+        // Only show the loader if the response is not near-instant (avoids flicker)
+        loaderTimer = setTimeout(() => {
+            searchSpinner.classList.remove('hidden');
+            grid.style.opacity = '0.45';
+            grid.style.pointerEvents = 'none';
+            grid.setAttribute('aria-busy', 'true');
+        }, 120);
+    }
+
+    function hideLoading() {
+        clearTimeout(loaderTimer);
+        searchSpinner.classList.add('hidden');
+        grid.style.opacity = '1';
+        grid.style.pointerEvents = 'auto';
+        grid.removeAttribute('aria-busy');
+    }
+
     async function fetchPage(pageNum) {
-        if (isLoading) return;
+        // Cancel any older request so the latest filter always wins
+        if (pageController) pageController.abort();
+        pageController = new AbortController();
+        const { signal } = pageController;
+
+        const pageChanged = pageNum !== currentPage;
         isLoading = true;
         currentPage = pageNum;
         searchState.page = pageNum;
-
-        searchSpinner.classList.remove('hidden');
-        grid.style.opacity = '0.45';
-        grid.style.pointerEvents = 'none';
 
         const urlParams = new URLSearchParams();
         if (searchState.search) urlParams.set('search', searchState.search);
@@ -855,23 +949,13 @@ if (!function_exists('bn_num')) {
         updateActiveChips();
         updateActiveFilterBadge();
 
-        try {
-            const apiParams = new URLSearchParams({
-                search: searchState.search,
-                search_by: searchState.search_by,
-                category: searchState.category,
-                product_type: searchState.product_type,
-                stock: searchState.stock,
-                borrowable: searchState.borrowable,
-                min_price: searchState.min_price,
-                max_price: searchState.max_price,
-                sort: searchState.sort,
-                page: currentPage,
-                limit: itemsPerPage
-            });
+        const key = buildApiParams(searchState, pageNum);
+        const cachedData = getCachedResult(key);
+        if (!cachedData) showLoading();
 
-            const res = await fetch(`fetch_books.php?${apiParams.toString()}`);
-            const data = await res.json();
+        try {
+            const data = cachedData || await requestResults(key, signal);
+            if (signal.aborted) return;
 
             totalCountEl.innerText = bnNum(data.total);
             if (mobileCountEl) mobileCountEl.innerText = bnNum(data.total);
@@ -935,13 +1019,24 @@ if (!function_exists('bn_num')) {
                 }).join('');
                 renderPagination(data.page, data.total_pages);
             }
+
+            if (pageChanged) {
+                const top = grid.getBoundingClientRect().top + window.scrollY - 110;
+                if (window.scrollY > top) window.scrollTo({ top, behavior: 'smooth' });
+            }
         } catch (err) {
+            if (err.name === 'AbortError') return;
             console.error('Fetch error:', err);
+            grid.innerHTML = `<div class="col-span-full text-center py-12 text-sm text-stone-500">
+                ফলাফল লোড করা যায়নি।
+                <button type="button" onclick="fetchPage(${pageNum})" class="ml-1 font-bold text-brand-900 hover:text-brand-gold underline">আবার চেষ্টা করুন</button>
+            </div>`;
+            if (paginationContainer) paginationContainer.innerHTML = '';
         } finally {
-            isLoading = false;
-            searchSpinner.classList.add('hidden');
-            grid.style.opacity = '1';
-            grid.style.pointerEvents = 'auto';
+            if (!signal.aborted) {
+                isLoading = false;
+                hideLoading();
+            }
         }
     }
 
