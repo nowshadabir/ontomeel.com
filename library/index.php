@@ -245,7 +245,7 @@ if (!function_exists('bn_num')) {
 
     <div class="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center font-anek">
 
-        <h1 class="lib-hero-title font-serif font-extrabold text-brand-900 tracking-tight mb-2">
+        <h1 id="libHeroTitle" class="lib-hero-title font-serif font-extrabold text-brand-900 tracking-tight mb-2">
             <?php echo $resolved_cat_row ? htmlspecialchars($resolved_cat_row['name']) : 'সংগ্রহশালা ও বুকশপ'; ?>
         </h1>
         <p class="lib-hero-subtitle mx-auto text-xs sm:text-sm text-stone-500 mb-5">
@@ -349,7 +349,7 @@ if (!function_exists('bn_num')) {
                             $isSel = ($resolved_cat_row && (int)$resolved_cat_row['id'] === (int)$c['id']) || $category === $c['name'] || $category === $c['slug'];
                             $padLeft = 10 + ((int)$c['depth'] * 12);
                         ?>
-                            <button type="button" onclick="selectCategory('<?php echo htmlspecialchars($cVal, ENT_QUOTES, 'UTF-8'); ?>')" data-cat-btn="<?php echo htmlspecialchars($cVal, ENT_QUOTES, 'UTF-8'); ?>"
+                            <button type="button" onclick="selectCategory('<?php echo htmlspecialchars($cVal, ENT_QUOTES, 'UTF-8'); ?>')" data-cat-btn="<?php echo htmlspecialchars($cVal, ENT_QUOTES, 'UTF-8'); ?>" data-cat-name="<?php echo htmlspecialchars($c['name'], ENT_QUOTES, 'UTF-8'); ?>"
                                 style="padding-left: <?php echo $padLeft; ?>px;"
                                 class="cat-tree-btn w-full flex items-center justify-between pr-2.5 py-1.5 rounded-lg text-[11px] transition-all <?php echo $isSel ? 'bg-brand-900 text-white font-bold' : 'text-stone-600 hover:bg-[#faf8f5]'; ?>">
                                 <span class="truncate flex items-center gap-1">
@@ -675,7 +675,20 @@ if (!function_exists('bn_num')) {
                 (active ? 'bg-brand-900 text-white font-bold' : 'text-stone-700 hover:bg-[#faf8f5]');
             if (btn.dataset.catBtn === 'all') btn.style.paddingLeft = '12px';
         });
+        updateHeroTitle(catVal);
         fetchPage(1);
+    }
+
+    const DEFAULT_HERO_TITLE = 'সংগ্রহশালা ও বুকশপ';
+    function updateHeroTitle(catVal) {
+        const titleEl = document.getElementById('libHeroTitle');
+        if (!titleEl) return;
+        let name = DEFAULT_HERO_TITLE;
+        if (catVal && catVal !== 'all') {
+            const btn = Array.from(document.querySelectorAll('.cat-tree-btn')).find(b => b.dataset.catBtn === catVal);
+            name = (btn && btn.dataset.catName) ? btn.dataset.catName : catVal;
+        }
+        titleEl.textContent = name;
     }
 
     function setProductType(ptype) {
