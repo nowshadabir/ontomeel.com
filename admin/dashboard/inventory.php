@@ -118,6 +118,19 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
                             </option>
                         <?php endforeach; ?>
                     </select>
+                    <select id="inventory-sort-select" onchange="onInventorySortSelect(this.value)" aria-label="সাজানোর ক্রম"
+                        class="bg-white border border-[#d8d3c7] rounded-lg px-3 py-2 text-xs font-mono text-stone-800 focus:outline-none focus:border-stone-800 cursor-pointer">
+                        <option value="newest:desc">নতুন আগে</option>
+                        <option value="newest:asc">পুরাতন আগে</option>
+                        <option value="name:asc">নাম (অ → ঔ / A → Z)</option>
+                        <option value="name:desc">নাম (ঔ → অ / Z → A)</option>
+                        <option value="price:asc">মূল্য (কম → বেশি)</option>
+                        <option value="price:desc">মূল্য (বেশি → কম)</option>
+                        <option value="stock:asc">স্টক (কম → বেশি)</option>
+                        <option value="stock:desc">স্টক (বেশি → কম)</option>
+                        <option value="category:asc">ক্যাটাগরি (A → Z)</option>
+                        <option value="category:desc">ক্যাটাগরি (Z → A)</option>
+                    </select>
                 </div>
             </form>
 
@@ -127,10 +140,26 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
                     <table class="w-full text-left text-xs border-collapse">
                         <thead class="bg-[#f4f1ea] text-stone-700 uppercase font-mono text-[11px] tracking-wider border-b border-[#e7e3da]">
                             <tr>
-                                <th class="py-3.5 px-5 font-bold">প্রোডাক্টের তথ্য</th>
-                                <th class="py-3.5 px-5 font-bold">ক্যাটাগরি</th>
-                                <th class="py-3.5 px-5 font-bold">মূল্য</th>
-                                <th class="py-3.5 px-5 font-bold">স্টক স্ট্যাটাস</th>
+                                <th class="py-3.5 px-5 font-bold">
+                                    <button type="button" onclick="setInventorySort('name')" data-sort-key="name" class="inv-sort-btn inline-flex items-center gap-1 uppercase tracking-wider hover:text-stone-900 transition-colors">
+                                        <span>প্রোডাক্টের তথ্য</span><span class="inv-sort-icon text-[10px] text-stone-400">↕</span>
+                                    </button>
+                                </th>
+                                <th class="py-3.5 px-5 font-bold">
+                                    <button type="button" onclick="setInventorySort('category')" data-sort-key="category" class="inv-sort-btn inline-flex items-center gap-1 uppercase tracking-wider hover:text-stone-900 transition-colors">
+                                        <span>ক্যাটাগরি</span><span class="inv-sort-icon text-[10px] text-stone-400">↕</span>
+                                    </button>
+                                </th>
+                                <th class="py-3.5 px-5 font-bold">
+                                    <button type="button" onclick="setInventorySort('price')" data-sort-key="price" class="inv-sort-btn inline-flex items-center gap-1 uppercase tracking-wider hover:text-stone-900 transition-colors">
+                                        <span>মূল্য</span><span class="inv-sort-icon text-[10px] text-stone-400">↕</span>
+                                    </button>
+                                </th>
+                                <th class="py-3.5 px-5 font-bold">
+                                    <button type="button" onclick="setInventorySort('stock')" data-sort-key="stock" class="inv-sort-btn inline-flex items-center gap-1 uppercase tracking-wider hover:text-stone-900 transition-colors">
+                                        <span>স্টক স্ট্যাটাস</span><span class="inv-sort-icon text-[10px] text-stone-400">↕</span>
+                                    </button>
+                                </th>
                                 <th class="py-3.5 px-5 font-bold">ওয়েবসাইট</th>
                                 <th class="py-3.5 px-5 font-bold text-right">অ্যাকশন</th>
                             </tr>
@@ -689,8 +718,47 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
             search: '',
             category: 'all',
             page: 1,
-            limit: 100
+            limit: 100,
+            sort: 'newest',
+            dir: 'desc'
         };
+
+        // Header click: same column toggles asc/desc, new column starts asc (newest starts desc)
+        function setInventorySort(key) {
+            if (inventoryState.sort === key) {
+                inventoryState.dir = inventoryState.dir === 'asc' ? 'desc' : 'asc';
+            } else {
+                inventoryState.sort = key;
+                inventoryState.dir = key === 'newest' ? 'desc' : 'asc';
+            }
+            updateInventorySortUI();
+            loadInventory(1);
+        }
+
+        function onInventorySortSelect(value) {
+            const [key, dir] = value.split(':');
+            inventoryState.sort = key;
+            inventoryState.dir = dir === 'asc' ? 'asc' : 'desc';
+            updateInventorySortUI();
+            loadInventory(1);
+        }
+
+        function updateInventorySortUI() {
+            const select = document.getElementById('inventory-sort-select');
+            if (select) select.value = `${inventoryState.sort}:${inventoryState.dir}`;
+            document.querySelectorAll('.inv-sort-btn').forEach(btn => {
+                const icon = btn.querySelector('.inv-sort-icon');
+                const active = btn.dataset.sortKey === inventoryState.sort;
+                btn.classList.toggle('text-stone-900', active);
+                if (icon) {
+                    icon.textContent = active ? (inventoryState.dir === 'asc' ? '▲' : '▼') : '↕';
+                    icon.classList.toggle('text-stone-400', !active);
+                    icon.classList.toggle('text-stone-900', active);
+                }
+                const th = btn.closest('th');
+                if (th) th.setAttribute('aria-sort', active ? (inventoryState.dir === 'asc' ? 'ascending' : 'descending') : 'none');
+            });
+        }
 
         function switchInventoryTab(tab) {
             inventoryState.tab = tab;
@@ -819,7 +887,7 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
             const tbody = document.getElementById('inventory-table-body');
             tbody.innerHTML = '<tr><td colspan="6" class="py-16 text-center text-stone-500 font-mono text-xs">লোড হচ্ছে...</td></tr>';
 
-            const url = `/admin/dashboard/fetch_inventory.php?tab=${inventoryState.tab}&page=${page}&limit=${inventoryState.limit}&search=${encodeURIComponent(search)}&category=${encodeURIComponent(category)}`;
+            const url = `/admin/dashboard/fetch_inventory.php?tab=${inventoryState.tab}&page=${page}&limit=${inventoryState.limit}&search=${encodeURIComponent(search)}&category=${encodeURIComponent(category)}&sort=${encodeURIComponent(inventoryState.sort)}&dir=${encodeURIComponent(inventoryState.dir)}`;
 
             fetch(url)
                 .then(r => r.json())

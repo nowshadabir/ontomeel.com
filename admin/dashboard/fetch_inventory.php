@@ -20,6 +20,13 @@ $limit = isset($_GET['limit']) && (int)$_GET['limit'] >= 1 && (int)$_GET['limit'
 $search = isset($_GET['search']) ? trim((string)$_GET['search']) : '';
 $category = isset($_GET['category']) ? trim((string)$_GET['category']) : 'all';
 
+// Sorting (whitelisted): newest | name | category | price | stock, direction asc | desc
+$sort = isset($_GET['sort']) ? trim((string)$_GET['sort']) : 'newest';
+if (!in_array($sort, ['newest', 'name', 'category', 'price', 'stock'], true)) {
+    $sort = 'newest';
+}
+$dir = (isset($_GET['dir']) && strtolower((string)$_GET['dir']) === 'asc') ? 'ASC' : 'DESC';
+
 if (!function_exists('bn_num')) {
     function bn_num($num) {
         if ($num === null || $num === '') return '০';
@@ -69,11 +76,20 @@ if ($tab === 'items') {
     if ($page > $total_pages && $total_records > 0) $page = $total_pages;
     $offset = ($page - 1) * $limit;
 
+    $item_sort_cols = [
+        'newest'   => 'i.id',
+        'name'     => 'i.item_name',
+        'category' => 'c.name',
+        'price'    => 'i.sell_price',
+        'stock'    => 'i.quantity',
+    ];
+    $order_sql = "ORDER BY {$item_sort_cols[$sort]} $dir, i.id $dir";
+
     $stmt = $pdo->prepare("SELECT i.*, c.name as category_name 
                            FROM inventory_items i 
                            LEFT JOIN categories c ON i.item_type = c.id 
                            $where_sql 
-                           ORDER BY i.id DESC 
+                           $order_sql 
                            LIMIT $limit OFFSET $offset");
     $stmt->execute($params);
     $items = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -169,11 +185,20 @@ if ($tab === 'items') {
     if ($page > $total_pages && $total_records > 0) $page = $total_pages;
     $offset = ($page - 1) * $limit;
 
+    $book_sort_cols = [
+        'newest'   => 'b.created_at',
+        'name'     => 'b.title',
+        'category' => 'c.name',
+        'price'    => '(CASE WHEN b.discount_price > 0 AND b.discount_price < b.sell_price THEN b.discount_price ELSE b.sell_price END)',
+        'stock'    => 'b.stock_qty',
+    ];
+    $order_sql = "ORDER BY {$book_sort_cols[$sort]} $dir, b.id $dir";
+
     $inv_stmt = $pdo->prepare("SELECT b.*, c.name as category_name 
                                FROM books b 
                                LEFT JOIN categories c ON b.category_id = c.id 
                                $where_sql
-                               ORDER BY b.created_at DESC
+                               $order_sql
                                LIMIT $limit OFFSET $offset");
     $inv_stmt->execute($params);
     $inventory_books = $inv_stmt->fetchAll(PDO::FETCH_ASSOC);
