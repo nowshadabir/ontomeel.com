@@ -32,11 +32,6 @@ if (!in_array($product_type, ['all', 'Book', 'Inventory'], true)) {
     $product_type = 'all';
 }
 
-$stock = isset($_GET['stock']) ? trim((string)$_GET['stock']) : 'all';
-if (!in_array($stock, ['all', 'in_stock', 'out_of_stock'], true)) {
-    $stock = 'all';
-}
-
 $borrowable = isset($_GET['borrowable']) ? trim((string)$_GET['borrowable']) : 'all';
 if (!in_array($borrowable, ['all', '1', '0'], true)) {
     $borrowable = 'all';
@@ -104,12 +99,6 @@ if ($product_type !== 'all') {
     $params[] = $product_type;
 }
 
-if ($stock === 'in_stock') {
-    $where_clauses[] = "u.stock_qty > 0";
-} elseif ($stock === 'out_of_stock') {
-    $where_clauses[] = "u.stock_qty <= 0";
-}
-
 if ($borrowable === '1') {
     $where_clauses[] = "u.is_borrowable = 1";
 } elseif ($borrowable === '0') {
@@ -160,22 +149,21 @@ $total_books_count = (int)$count_stmt->fetchColumn();
 $order_by_sql = "";
 $order_params = [];
 if ($sort === 'price_asc') {
-    $order_by_sql = "ORDER BY (u.stock_qty > 0) DESC, u.sell_price ASC, u.id DESC";
+    $order_by_sql = "ORDER BY u.sell_price ASC, u.id DESC";
 } elseif ($sort === 'price_desc') {
-    $order_by_sql = "ORDER BY (u.stock_qty > 0) DESC, u.sell_price DESC, u.id DESC";
+    $order_by_sql = "ORDER BY u.sell_price DESC, u.id DESC";
 } elseif ($sort === 'newest') {
-    $order_by_sql = "ORDER BY (u.stock_qty > 0) DESC, u.created_at DESC, u.id DESC";
+    $order_by_sql = "ORDER BY u.created_at DESC, u.id DESC";
 } elseif ($sort === 'title_asc') {
-    $order_by_sql = "ORDER BY (u.stock_qty > 0) DESC, u.title ASC, u.id DESC";
+    $order_by_sql = "ORDER BY u.title ASC, u.id DESC";
 } elseif ($sort === 'author_asc') {
-    $order_by_sql = "ORDER BY (u.stock_qty > 0) DESC, u.author ASC, u.id DESC";
+    $order_by_sql = "ORDER BY u.author ASC, u.id DESC";
 } else {
     if ($has_search) {
         $exact_search = escapeLike($raw_search);
         $prefix_search = $exact_search . '%';
         $contains_search = '%' . $exact_search . '%';
         $order_by_sql = "ORDER BY 
-            (u.stock_qty > 0) DESC,
             (CASE 
                 WHEN u.title = ? THEN 1
                 WHEN u.title LIKE ? THEN 2
@@ -189,7 +177,7 @@ if ($sort === 'price_asc') {
             u.created_at DESC";
         $order_params = [$raw_search, $prefix_search, $contains_search, $contains_search, $contains_search, $contains_search, $raw_search];
     } else {
-        $order_by_sql = "ORDER BY (u.stock_qty > 0) DESC, u.created_at DESC, u.id DESC";
+        $order_by_sql = "ORDER BY u.created_at DESC, u.id DESC";
     }
 }
 
@@ -377,13 +365,11 @@ if (!function_exists('bn_num')) {
                     </div>
 
                     <div>
-                        <label class="block text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-1.5">প্রাপ্যতা</label>
-                        <select id="filterStock" onchange="applyFilters()"
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-stone-500 mb-1.5">ধারযোগ্যতা</label>
+                        <select id="filterBorrowable" onchange="applyFilters()"
                             class="w-full bg-[#faf8f5] border border-stone-200/80 rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-brand-900 focus:outline-none focus:border-brand-gold">
-                            <option value="all" <?php echo $stock === 'all' && $borrowable === 'all' ? 'selected' : ''; ?>>সব প্রোডাক্ট</option>
-                            <option value="in_stock" <?php echo $stock === 'in_stock' ? 'selected' : ''; ?>>স্টকে আছে</option>
-                            <option value="borrowable" <?php echo $borrowable === '1' ? 'selected' : ''; ?>>লাইব্রেরিতে ধারযোগ্য</option>
-                            <option value="out_of_stock" <?php echo $stock === 'out_of_stock' ? 'selected' : ''; ?>>স্টক আউট</option>
+                            <option value="all" <?php echo $borrowable === 'all' ? 'selected' : ''; ?>>সব প্রোডাক্ট</option>
+                            <option value="1" <?php echo $borrowable === '1' ? 'selected' : ''; ?>>লাইব্রেরিতে ধারযোগ্য</option>
                         </select>
                     </div>
 
@@ -454,9 +440,7 @@ if (!function_exists('bn_num')) {
                     <?php foreach ($initial_books as $book):
                         $ptype = $book['product_type'] ?? 'Book';
                         $img = getBookImage($book['cover_image'], $ptype);
-                        $isOutOfStock = $book['stock_qty'] <= 0;
-                        $isLowStock = !$isOutOfStock && $book['stock_qty'] <= 5;
-                        $canBorrow = ($book['is_borrowable'] == 1 && !$isOutOfStock && $ptype === 'Book');
+                        $canBorrow = ($book['is_borrowable'] == 1 && $ptype === 'Book');
                         $has_disc = ($book['discount_price'] > 0 && $book['discount_price'] < $book['sell_price']);
                         $effective_price = $has_disc ? (float)$book['discount_price'] : (float)$book['sell_price'];
                         $book_url = ($ptype === 'Inventory')
@@ -479,16 +463,10 @@ if (!function_exists('bn_num')) {
                             'author' => (string)($book['author'] ?? '')
                         ], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
                     ?>
-                    <article class="group bg-white rounded-xl border border-stone-200/70 overflow-hidden hover:shadow-md hover:border-brand-gold/60 transition-all duration-300 flex flex-col <?php echo $isOutOfStock ? 'opacity-75' : ''; ?>">
+                    <article class="group bg-white rounded-xl border border-stone-200/70 overflow-hidden hover:shadow-md hover:border-brand-gold/60 transition-all duration-300 flex flex-col">
                         <a href="<?php echo $book_url; ?>" class="relative aspect-[3/4] bg-[#f4f1ea] overflow-hidden block">
                             <img src="<?php echo $img; ?>" alt="<?php echo htmlspecialchars($book['title']); ?>"
-                                class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 <?php echo $isOutOfStock ? 'grayscale' : ''; ?>" loading="lazy">
-
-                            <?php if ($isOutOfStock): ?>
-                                <span class="absolute top-2 left-2 bg-rose-600/90 text-white text-[9px] font-bold px-2 py-0.5 rounded-full">স্টক আউট</span>
-                            <?php elseif ($isLowStock): ?>
-                                <span class="absolute top-2 left-2 bg-amber-500/90 text-white text-[9px] font-bold px-2 py-0.5 rounded-full">অল্প বাকি</span>
-                            <?php endif; ?>
+                                class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy">
 
                             <?php if ($canBorrow): ?>
                                 <span class="absolute top-2 right-2 bg-white/90 text-emerald-700 text-[9px] font-bold px-1.5 py-0.5 rounded-full border border-emerald-200">ধারযোগ্য</span>
@@ -517,14 +495,10 @@ if (!function_exists('bn_num')) {
                                 </div>
 
                                 <div class="flex items-center gap-1">
-                                    <?php if ($isOutOfStock): ?>
-                                        <span class="text-[10px] text-stone-400 font-semibold">নেই</span>
-                                    <?php else: ?>
-                                        <button type="button" onclick='addToCart(<?php echo $cartData; ?>)'
-                                            class="px-2.5 py-1 bg-brand-900 hover:bg-brand-gold text-white hover:text-brand-900 rounded-lg text-[11px] font-bold transition-colors">
-                                            + কার্ট
-                                        </button>
-                                    <?php endif; ?>
+                                    <button type="button" onclick='addToCart(<?php echo $cartData; ?>)'
+                                        class="px-2.5 py-1 bg-brand-900 hover:bg-brand-gold text-white hover:text-brand-900 rounded-lg text-[11px] font-bold transition-colors">
+                                        + কার্ট
+                                    </button>
                                     <?php if ($canBorrow): ?>
                                         <button type="button" onclick='borrowBook(<?php echo $borrowData; ?>)' title="লাইব্রেরি থেকে ধার নিন"
                                             class="px-2 py-1 bg-[#faf8f5] hover:bg-emerald-50 text-stone-600 hover:text-emerald-700 border border-stone-200 rounded-lg text-[10px] font-bold transition-colors">
@@ -571,7 +545,6 @@ if (!function_exists('bn_num')) {
         search_by: '<?php echo addslashes($search_by); ?>',
         category: '<?php echo addslashes($category); ?>',
         product_type: '<?php echo addslashes($product_type); ?>',
-        stock: '<?php echo addslashes($stock); ?>',
         borrowable: '<?php echo addslashes($borrowable); ?>',
         min_price: '<?php echo $min_price !== null ? (float)$min_price : ''; ?>',
         max_price: '<?php echo $max_price !== null ? (float)$max_price : ''; ?>',
@@ -715,14 +688,7 @@ if (!function_exists('bn_num')) {
     }
 
     function applyFilters() {
-        const stockVal = document.getElementById('filterStock').value;
-        if (stockVal === 'borrowable') {
-            searchState.borrowable = '1';
-            searchState.stock = 'all';
-        } else {
-            searchState.borrowable = 'all';
-            searchState.stock = stockVal;
-        }
+        searchState.borrowable = document.getElementById('filterBorrowable').value;
         searchState.min_price = document.getElementById('filterMinPrice').value.trim();
         searchState.max_price = document.getElementById('filterMaxPrice').value.trim();
         searchState.sort = document.getElementById('filterSort').value;
@@ -730,12 +696,12 @@ if (!function_exists('bn_num')) {
     }
 
     function resetAllFilters() {
-        searchState = { search: '', search_by: 'all', category: 'all', product_type: 'all', stock: 'all', borrowable: 'all', min_price: '', max_price: '', sort: 'relevance', page: 1 };
+        searchState = { search: '', search_by: 'all', category: 'all', product_type: 'all', borrowable: 'all', min_price: '', max_price: '', sort: 'relevance', page: 1 };
         searchInput.value = '';
         if (searchScopeSelect) searchScopeSelect.value = 'all';
         clearSearchBtn.classList.add('hidden');
         document.getElementById('filterCategory').value = 'all';
-        document.getElementById('filterStock').value = 'all';
+        document.getElementById('filterBorrowable').value = 'all';
         document.getElementById('filterMinPrice').value = '';
         document.getElementById('filterMaxPrice').value = '';
         document.getElementById('filterSort').value = 'relevance';
@@ -750,8 +716,8 @@ if (!function_exists('bn_num')) {
             selectCategory('all'); return;
         } else if (key === 'product_type') {
             setProductType('all'); return;
-        } else if (key === 'stock' || key === 'borrowable') {
-            searchState.stock = 'all'; searchState.borrowable = 'all'; document.getElementById('filterStock').value = 'all';
+        } else if (key === 'borrowable') {
+            searchState.borrowable = 'all'; document.getElementById('filterBorrowable').value = 'all';
         } else if (key === 'price') {
             searchState.min_price = ''; searchState.max_price = ''; document.getElementById('filterMinPrice').value = ''; document.getElementById('filterMaxPrice').value = '';
         }
@@ -773,8 +739,6 @@ if (!function_exists('bn_num')) {
         }
         if (searchState.borrowable === '1') {
             chipsHtml += `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">📖 ধারযোগ্য <button onclick="removeFilter('borrowable')" class="hover:text-rose-600 font-bold ml-1">&times;</button></span>`;
-        } else if (searchState.stock === 'in_stock') {
-            chipsHtml += `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-800 border border-blue-200">✅ স্টকে আছে <button onclick="removeFilter('stock')" class="hover:text-rose-600 font-bold ml-1">&times;</button></span>`;
         }
         if (searchState.min_price || searchState.max_price) {
             chipsHtml += `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white text-brand-900 border border-stone-200">৳${searchState.min_price || 0} - ${searchState.max_price ? '৳' + searchState.max_price : '∞'} <button onclick="removeFilter('price')" class="hover:text-rose-600 font-bold ml-1">&times;</button></span>`;
@@ -787,7 +751,7 @@ if (!function_exists('bn_num')) {
         let count = 0;
         if (searchState.category && searchState.category !== 'all') count++;
         if (searchState.product_type && searchState.product_type !== 'all') count++;
-        if (searchState.stock !== 'all' || searchState.borrowable !== 'all') count++;
+        if (searchState.borrowable !== 'all') count++;
         if (searchState.min_price || searchState.max_price) count++;
         activeFiltersBadge.innerText = count;
         activeFiltersBadge.classList.toggle('hidden', count === 0);
@@ -808,7 +772,6 @@ if (!function_exists('bn_num')) {
             if (query !== searchInput.value.trim()) return;
             if (data.success && data.books && data.books.length > 0) {
                 autocompleteResults.innerHTML = data.books.map(book => {
-                    const isOut = parseInt(book.stock_qty) <= 0;
                     const bookUrl = book.url || `../book-details.php?id=${book.id}`;
                     return `
                         <a href="${bookUrl}" class="flex items-center gap-3.5 p-3 hover:bg-[#faf8f5] transition-colors group">
@@ -819,7 +782,6 @@ if (!function_exists('bn_num')) {
                                 <div class="flex items-center gap-2 mt-1">
                                     <span class="text-[10px] font-bold text-brand-gold bg-[#faf8f5] px-2 py-0.5 rounded">${escapeHtml(book.category)}</span>
                                     <span class="text-xs font-bold text-brand-900">৳${book.price}</span>
-                                    ${isOut ? '<span class="text-[10px] text-rose-600 font-semibold">স্টক নেই</span>' : ''}
                                 </div>
                             </div>
                         </a>`;
@@ -852,7 +814,6 @@ if (!function_exists('bn_num')) {
             search_by: state.search_by,
             category: state.category,
             product_type: state.product_type,
-            stock: state.stock,
             borrowable: state.borrowable,
             min_price: state.min_price,
             max_price: state.max_price,
@@ -938,7 +899,6 @@ if (!function_exists('bn_num')) {
         if (searchState.search_by && searchState.search_by !== 'all') urlParams.set('search_by', searchState.search_by);
         if (searchState.category && searchState.category !== 'all') urlParams.set('category', searchState.category);
         if (searchState.product_type && searchState.product_type !== 'all') urlParams.set('product_type', searchState.product_type);
-        if (searchState.stock && searchState.stock !== 'all') urlParams.set('stock', searchState.stock);
         if (searchState.borrowable && searchState.borrowable !== 'all') urlParams.set('borrowable', searchState.borrowable);
         if (searchState.min_price) urlParams.set('min_price', searchState.min_price);
         if (searchState.max_price) urlParams.set('max_price', searchState.max_price);
@@ -967,9 +927,7 @@ if (!function_exists('bn_num')) {
             } else {
                 noResultsEl.classList.add('hidden');
                 grid.innerHTML = data.books.map(book => {
-                    const isOut = parseInt(book.stock_qty) <= 0;
-                    const isLow = !isOut && parseInt(book.stock_qty) <= 5;
-                    const canBorrow = parseInt(book.is_borrowable) === 1 && !isOut && book.item_type !== 'Inventory';
+                    const canBorrow = parseInt(book.is_borrowable) === 1 && book.item_type !== 'Inventory';
                     const bookUrl = book.url || `../book-details.php?id=${book.id}`;
                     const cartPayload = JSON.stringify({
                         id: Number(book.id),
@@ -989,10 +947,9 @@ if (!function_exists('bn_num')) {
                     }).replace(/'/g, '&#39;').replace(/"/g, '&quot;');
 
                     return `
-                    <article class="group bg-white rounded-xl border border-stone-200/70 overflow-hidden hover:shadow-md hover:border-brand-gold/60 transition-all duration-300 flex flex-col ${isOut ? 'opacity-75' : ''}">
+                    <article class="group bg-white rounded-xl border border-stone-200/70 overflow-hidden hover:shadow-md hover:border-brand-gold/60 transition-all duration-300 flex flex-col">
                         <a href="${bookUrl}" class="relative aspect-[3/4] bg-[#f4f1ea] overflow-hidden block">
-                            <img src="${escapeHtml(book.img)}" alt="${escapeHtml(book.title)}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 ${isOut ? 'grayscale' : ''}" loading="lazy">
-                            ${isOut ? '<span class="absolute top-2 left-2 bg-rose-600/90 text-white text-[9px] font-bold px-2 py-0.5 rounded-full">স্টক আউট</span>' : (isLow ? '<span class="absolute top-2 left-2 bg-amber-500/90 text-white text-[9px] font-bold px-2 py-0.5 rounded-full">অল্প বাকি</span>' : '')}
+                            <img src="${escapeHtml(book.img)}" alt="${escapeHtml(book.title)}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy">
                             ${canBorrow ? '<span class="absolute top-2 right-2 bg-white/90 text-emerald-700 text-[9px] font-bold px-1.5 py-0.5 rounded-full border border-emerald-200">ধারযোগ্য</span>' : ''}
                         </a>
                         <div class="p-2.5 sm:p-3 flex-1 flex flex-col">
@@ -1007,10 +964,7 @@ if (!function_exists('bn_num')) {
                                     ${book.has_discount ? `<span class="text-[10px] text-stone-400 line-through">৳${parseInt(book.original_price)}</span>` : ''}
                                 </div>
                                 <div class="flex items-center gap-1">
-                                    ${isOut
-                                        ? '<span class="text-[10px] text-stone-400 font-semibold">নেই</span>'
-                                        : `<button type="button" onclick='addToCart(${cartPayload})' class="px-2.5 py-1 bg-brand-900 hover:bg-brand-gold text-white hover:text-brand-900 rounded-lg text-[11px] font-bold transition-colors">+ কার্ট</button>`
-                                    }
+                                    <button type="button" onclick='addToCart(${cartPayload})' class="px-2.5 py-1 bg-brand-900 hover:bg-brand-gold text-white hover:text-brand-900 rounded-lg text-[11px] font-bold transition-colors">+ কার্ট</button>
                                     ${canBorrow ? `<button type="button" onclick='borrowBook(${borrowPayload})' class="px-2 py-1 bg-[#faf8f5] hover:bg-emerald-50 text-stone-600 hover:text-emerald-700 border border-stone-200 rounded-lg text-[10px] font-bold transition-colors">ধার</button>` : ''}
                                 </div>
                             </div>

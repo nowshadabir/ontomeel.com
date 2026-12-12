@@ -117,10 +117,10 @@ switch ($payment_method) {
 try {
     $pdo->beginTransaction();
 
-    // 1. Stock Check
+    // 1. Pre-order availability check
+    // Website orders intentionally do NOT check or touch POS/admin stock.
     foreach ($cart as $item) {
         $itemId = $item['id'];
-        $qty = isset($item['quantity']) ? max(1, (int)$item['quantity']) : 1;
         $isPreorder = (strpos($itemId, 'pre_') === 0);
 
         if ($isPreorder) {
@@ -135,24 +135,16 @@ try {
                 sendResponse(false, "$title প্রি-অর্ডার এখন আর নেওয়া হচ্ছে না।");
             }
         } else {
+            // Keep a light existence check only. Stock quantity is intentionally ignored.
             $itemType = ($item['item_type'] ?? 'Book') === 'Inventory' ? 'Inventory' : 'Book';
-            if ($itemType === 'Inventory') {
-                $stockStmt = $pdo->prepare("SELECT quantity AS stock_qty, item_name AS title FROM inventory_items WHERE id = ? FOR UPDATE");
-            } else {
-                $stockStmt = $pdo->prepare("SELECT stock_qty, title FROM books WHERE id = ? FOR UPDATE");
-            }
-            $stockStmt->execute([$itemId]);
-            $book = $stockStmt->fetch();
+            $existsStmt = $itemType === 'Inventory'
+                ? $pdo->prepare("SELECT id FROM inventory_items WHERE id = ? AND is_active = 1")
+                : $pdo->prepare("SELECT id FROM books WHERE id = ? AND is_active = 1");
+            $existsStmt->execute([$itemId]);
 
-            if (!$book || $book['stock_qty'] < $qty) {
+            if (!$existsStmt->fetchColumn()) {
                 $pdo->rollBack();
-                $title = $book['title'] ?? 'প্রোডাক্টটি';
-                $available = (int)($book['stock_qty'] ?? 0);
-                if ($available > 0) {
-                    sendResponse(false, "$title স্টকে মাত্র $available টি কপি বাকি আছে।");
-                } else {
-                    sendResponse(false, "$title স্টকে নেই।");
-                }
+                sendResponse(false, 'প্রোডাক্টটি খুঁজে পাওয়া যায়নি অথবা আর উপলব্ধ নেই।');
             }
         }
     }
@@ -274,13 +266,7 @@ try {
             $pdo->prepare("INSERT INTO order_items (order_id, book_id, quantity, unit_price, total_price, item_type) VALUES (?, ?, ?, ?, ?, ?)")
                 ->execute([$order_id, $itemId, $qty, $unit_price, $item_total, $itemType]);
 
-            if ($itemType === 'Inventory') {
-                $pdo->prepare("UPDATE inventory_items SET quantity = GREATEST(quantity - ?, 0) WHERE id = ?")
-                    ->execute([$qty, $itemId]);
-            } else {
-                $pdo->prepare("UPDATE books SET stock_qty = GREATEST(stock_qty - ?, 0) WHERE id = ?")
-                    ->execute([$qty, $itemId]);
-            }
+            // No stock deduction: website orders are separate from POS/admin inventory.
 
             if ($checkout_type === 'borrow' && $itemType === 'Book') {
                 $due_date = date('Y-m-d', strtotime('+30 days'));

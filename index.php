@@ -12,7 +12,7 @@ $stmt = $pdo->query("SELECT b.*, c.name as category_name
 FROM books b
 LEFT JOIN categories c ON b.category_id = c.id
 WHERE b.is_active = 1 AND b.is_suggested = 1
-ORDER BY (b.stock_qty > 0) DESC, b.created_at DESC LIMIT 15");
+ORDER BY b.created_at DESC LIMIT 15");
 $suggested_books = $stmt->fetchAll();
 
 // We no longer fetch all books here for optimization. 
@@ -91,20 +91,15 @@ $all_books_db = [];
         <?php foreach ($suggested_books as $index => $book): 
             $book_url = !empty($book['slug']) ? 'books/' . urlencode($book['slug']) : 'book-details.php?id=' . $book['id'];
         ?>
-            <div class="book-card reveal active <?php echo ($book['stock_qty'] <= 0) ? 'opacity-80' : ''; ?>" style="transition-delay: <?php echo ($index % 5) * 40; ?>ms">
+            <div class="book-card reveal active" style="transition-delay: <?php echo ($index % 5) * 40; ?>ms">
                 <a href="<?php echo $book_url; ?>" class="block group relative aspect-[2/3] rounded-xl overflow-hidden mb-2.5 shadow-sm hover:shadow-xl transition-all duration-500 border border-gray-100">
                     <img src="<?php echo getBookImage($book['cover_image']); ?>" 
                          alt="<?php echo htmlspecialchars($book['title']); ?>"
-                         class="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-500 <?php echo ($book['stock_qty'] <= 0) ? 'grayscale' : ''; ?>" 
+                         class="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-500"
                          loading="lazy">
                     <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end justify-center p-3">
                         <span class="text-white text-[11px] font-bold uppercase tracking-wider bg-brand-gold/90 text-brand-900 px-3 py-1.5 rounded-full shadow">বিস্তারিত দেখুন</span>
                     </div>
-                    <?php if ($book['stock_qty'] <= 0): ?>
-                        <div class="stock-out-badge absolute top-2.5 left-2.5 bg-red-600/90 text-white text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shadow-md backdrop-blur-sm">স্টক আউট</div>
-                    <?php elseif ($book['stock_qty'] > 0 && $book['stock_qty'] <= 5): ?>
-                        <div class="absolute top-2.5 left-2.5 bg-amber-500/90 text-white text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shadow-md backdrop-blur-sm">অল্প বাকি</div>
-                    <?php endif; ?>
                 </a>
                 <div class="px-1 text-center font-anek">
                     <div class="flex items-center justify-center gap-1.5 mb-1">

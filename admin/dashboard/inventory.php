@@ -60,13 +60,20 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
                     </div>
                     <p class="text-xs text-stone-500 font-normal mt-1">সংগ্রহের সকল বই, স্টক ব্যবস্থাপনা, প্রাইসিং ও বাল্ক ইম্পোর্ট।</p>
                 </div>
-                <div class="flex items-center gap-2.5">
+                <div class="flex flex-wrap items-center gap-2.5">
                     <button onclick="openBulkImportModal()"
                         class="px-3.5 py-2 bg-[#f4f1ea] hover:bg-[#eae5db] text-stone-800 border border-[#d8d3c7] hover:border-stone-400 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 shadow-xs">
                         <svg class="w-4 h-4 text-stone-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                         </svg>
                         <span>CSV ইম্পোর্ট</span>
+                    </button>
+                    <button onclick="openAddInventoryItemModal()"
+                        class="px-4 py-2 bg-[#b78a3d] hover:bg-[#a1752f] text-white font-semibold rounded-lg text-xs transition-all flex items-center gap-1.5 shadow-sm">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                        </svg>
+                        <span>নতুন প্রোডাক্ট যোগ করুন</span>
                     </button>
                     <button onclick="openAddBookModal()"
                         class="px-4 py-2 bg-stone-900 hover:bg-stone-800 text-white font-semibold rounded-lg text-xs transition-all flex items-center gap-1.5 shadow-sm">
@@ -655,20 +662,23 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
         </div>
     </div>
 
-    <!-- Edit Inventory Item Modal (Non-Book Products) -->
+    <!-- Add / Edit Inventory Item Modal (Non-Book Products) -->
     <div id="inventory-item-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-stone-900/40 backdrop-blur-xs">
-        <div class="bg-white border border-[#e7e3da] w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden flex flex-col">
-            <div class="p-5 border-b border-[#e7e3da] flex justify-between items-center bg-[#faf8f5]">
-                <h3 class="text-base font-bold text-stone-900">প্রোডাক্ট সম্পাদনা (Inventory Item)</h3>
+        <div class="bg-white border border-[#e7e3da] w-full max-w-2xl max-h-[90vh] rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+            <div class="p-5 border-b border-[#e7e3da] flex justify-between items-center bg-[#faf8f5] shrink-0">
+                <div>
+                    <h3 id="inv-item-modal-title" class="text-base font-bold text-stone-900">নতুন প্রোডাক্ট যোগ করুন</h3>
+                    <p class="text-[11px] text-stone-500 mt-0.5">বই ছাড়া অন্যান্য প্রোডাক্ট (স্টেশনারি, লাইফস্টাইল, গিফট ইত্যাদি) এখান থেকে যোগ ও সম্পাদনা করুন।</p>
+                </div>
                 <button type="button" onclick="closeInventoryItemModal()" class="p-1.5 text-stone-400 hover:text-stone-900 rounded-lg">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
                 </button>
             </div>
-            <form id="inventory-item-form" onsubmit="handleInventoryItemSubmit(event)" class="p-6 space-y-4 text-xs overflow-y-auto max-h-[80vh]">
-                <input type="hidden" name="id" id="inv_item_id">
+            <form id="inventory-item-form" onsubmit="handleInventoryItemSubmit(event)" class="p-6 space-y-4 text-xs overflow-y-auto flex-1">
+                <input type="hidden" name="id" id="inv_item_id" value="0">
                 <div>
                     <label class="block text-stone-700 font-bold mb-1.5">প্রোডাক্টের নাম *</label>
-                    <input type="text" name="item_name" id="inv_item_name" required class="w-full bg-[#faf8f5] border border-[#d8d3c7] rounded-lg px-3.5 py-2 text-stone-900 focus:outline-none focus:border-stone-900">
+                    <input type="text" name="item_name" id="inv_item_name" required placeholder="যেমন: নোটবুক / কলম / বুকমার্ক" class="w-full bg-[#faf8f5] border border-[#d8d3c7] rounded-lg px-3.5 py-2 text-stone-900 focus:outline-none focus:border-stone-900">
                 </div>
                 <div>
                     <label class="block text-stone-700 font-bold mb-1.5">ক্যাটাগরি</label>
@@ -679,14 +689,28 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <div class="grid grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
                         <label class="block text-stone-700 font-bold mb-1.5">বিক্রয় মূল্য (৳) *</label>
                         <input type="number" step="any" min="0" name="sell_price" id="inv_item_price" required class="w-full bg-[#faf8f5] border border-[#d8d3c7] rounded-lg px-3.5 py-2 font-mono text-stone-900 focus:outline-none focus:border-stone-900">
                     </div>
                     <div>
+                        <label class="block text-stone-700 font-bold mb-1.5">ক্রয়মূল্য (৳)</label>
+                        <input type="number" step="any" min="0" name="unit_cost" id="inv_item_cost" class="w-full bg-[#faf8f5] border border-[#d8d3c7] rounded-lg px-3.5 py-2 font-mono text-stone-900 focus:outline-none focus:border-stone-900">
+                    </div>
+                    <div>
                         <label class="block text-stone-700 font-bold mb-1.5">স্টক পরিমাণ *</label>
-                        <input type="number" min="0" name="quantity" id="inv_item_qty" required class="w-full bg-[#faf8f5] border border-[#d8d3c7] rounded-lg px-3.5 py-2 font-mono text-stone-900 focus:outline-none focus:border-stone-900">
+                        <input type="number" min="0" name="quantity" id="inv_item_qty" required value="0" class="w-full bg-[#faf8f5] border border-[#d8d3c7] rounded-lg px-3.5 py-2 font-mono text-stone-900 focus:outline-none focus:border-stone-900">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-stone-700 font-bold mb-1.5">বারকোড / SKU</label>
+                        <input type="text" name="barcode" id="inv_item_barcode" placeholder="ঐচ্ছিক" class="w-full bg-[#faf8f5] border border-[#d8d3c7] rounded-lg px-3.5 py-2 font-mono text-stone-900 focus:outline-none focus:border-stone-900">
+                    </div>
+                    <div>
+                        <label class="block text-stone-700 font-bold mb-1.5">সাপ্লায়ার</label>
+                        <input type="text" name="supplier_name" id="inv_item_supplier" placeholder="সাপ্লায়ার বা ভেন্ডরের নাম" class="w-full bg-[#faf8f5] border border-[#d8d3c7] rounded-lg px-3.5 py-2 text-stone-900 focus:outline-none focus:border-stone-900">
                     </div>
                 </div>
                 <div>
@@ -702,11 +726,11 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
                         <span class="font-bold text-stone-900 block">ওয়েবসাইটে দেখান</span>
                         <span class="text-[11px] text-stone-500">চালু থাকলে পাবলিক /library পেজে প্রদর্শিত হবে</span>
                     </div>
-                    <input type="checkbox" name="website" id="inv_item_website" value="1" class="w-4 h-4 text-emerald-600 rounded border-stone-300">
+                    <input type="checkbox" name="website" id="inv_item_website" value="1" checked class="w-4 h-4 text-emerald-600 rounded border-stone-300">
                 </label>
-                <div class="pt-3 border-t border-[#e7e3da] flex justify-end gap-2.5">
+                <div class="pt-3 border-t border-[#e7e3da] flex justify-end gap-2.5 sticky bottom-0 bg-white">
                     <button type="button" onclick="closeInventoryItemModal()" class="px-4 py-2 bg-[#f4f1ea] text-stone-700 rounded-lg font-semibold hover:bg-[#eae5db]">বাতিল</button>
-                    <button type="submit" id="inv-item-submit-btn" class="px-5 py-2 bg-stone-900 text-white rounded-lg font-semibold hover:bg-stone-800">আপডেট করুন</button>
+                    <button type="submit" id="inv-item-submit-btn" class="px-5 py-2 bg-stone-900 text-white rounded-lg font-semibold hover:bg-stone-800">সংরক্ষণ করুন</button>
                 </div>
             </form>
         </div>
@@ -802,14 +826,32 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
                 });
         }
 
+        function openAddInventoryItemModal() {
+            const form = document.getElementById('inventory-item-form');
+            form.reset();
+            document.getElementById('inv_item_id').value = '0';
+            document.getElementById('inv_item_qty').value = '0';
+            document.getElementById('inv_item_website').checked = true;
+            document.getElementById('inv-item-modal-title').innerText = 'নতুন প্রোডাক্ট যোগ করুন';
+            document.getElementById('inv-item-submit-btn').innerText = 'সংরক্ষণ করুন';
+            const m = document.getElementById('inventory-item-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+
         function editInventoryItem(item) {
             document.getElementById('inv_item_id').value = item.id;
             document.getElementById('inv_item_name').value = item.item_name || '';
             document.getElementById('inv_item_type').value = item.item_type || '';
             document.getElementById('inv_item_price').value = item.sell_price || 0;
+            document.getElementById('inv_item_cost').value = (parseFloat(item.unit_cost) > 0) ? item.unit_cost : '';
             document.getElementById('inv_item_qty').value = item.quantity || 0;
+            document.getElementById('inv_item_barcode').value = item.barcode || '';
+            document.getElementById('inv_item_supplier').value = item.supplier_name || '';
             document.getElementById('inv_item_desc').value = item.description || '';
             document.getElementById('inv_item_website').checked = parseInt(item.website) === 1;
+            document.getElementById('inv-item-modal-title').innerText = 'প্রোডাক্ট সম্পাদনা';
+            document.getElementById('inv-item-submit-btn').innerText = 'আপডেট করুন';
             const m = document.getElementById('inventory-item-modal');
             m.classList.remove('hidden');
             m.classList.add('flex');
@@ -824,8 +866,9 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
         function handleInventoryItemSubmit(e) {
             e.preventDefault();
             const btn = document.getElementById('inv-item-submit-btn');
+            const isNew = parseInt(document.getElementById('inv_item_id').value || '0') <= 0;
             btn.disabled = true;
-            btn.innerText = 'আপডেট হচ্ছে...';
+            btn.innerText = 'সংরক্ষণ হচ্ছে...';
             const fd = new FormData(document.getElementById('inventory-item-form'));
             fetch('/admin/dashboard/process_inventory_item.php', { method: 'POST', body: fd })
                 .then(r => r.json())
@@ -833,7 +876,17 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
                     if (data.success) {
                         showToast(data.message);
                         closeInventoryItemModal();
-                        loadInventory(inventoryState.page);
+                        if (isNew) {
+                            // Show the newly created product immediately, newest first.
+                            document.getElementById('inventory-search-input').value = '';
+                            document.getElementById('inventory-category-select').value = 'all';
+                            inventoryState.sort = 'newest';
+                            inventoryState.dir = 'desc';
+                            updateInventorySortUI();
+                            switchInventoryTab('items');
+                        } else {
+                            loadInventory(inventoryState.page);
+                        }
                     } else {
                         showToast(data.message || 'সমস্যা হয়েছে', true);
                     }
@@ -841,7 +894,7 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
                 .catch(() => showToast('সার্ভার সমস্যা।', true))
                 .finally(() => {
                     btn.disabled = false;
-                    btn.innerText = 'আপডেট করুন';
+                    btn.innerText = isNew ? 'সংরক্ষণ করুন' : 'আপডেট করুন';
                 });
         }
 

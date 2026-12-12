@@ -95,11 +95,14 @@ function send_smtp_email($to, $subject, $message, $config, $is_html = false)
         curl_setopt($ch, CURLOPT_TIMEOUT, 15);
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
 
-        $temp_stream = fopen('php://memory', 'r+');
+        // cURL on PHP 8.x cannot read "php://memory" streams via CURLOPT_READDATA.
+        // A real temporary file stream keeps SMTP uploads working without warnings.
+        $temp_stream = tmpfile();
         fwrite($temp_stream, $raw_email);
         rewind($temp_stream);
         curl_setopt($ch, CURLOPT_READDATA, $temp_stream);
         curl_setopt($ch, CURLOPT_UPLOAD, true);
+        curl_setopt($ch, CURLOPT_INFILESIZE, strlen($raw_email));
 
         $result = curl_exec($ch);
         $curl_err = curl_error($ch);

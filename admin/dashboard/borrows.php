@@ -306,7 +306,7 @@ unset($borrow);
         }
 
         function returnBook(borrowId) {
-            if (!confirm('আপনি কি নিশ্চিত যে বইটি ফেরত নিয়েছেন? এটি ইনভেন্টরি স্টক আপডেট করবে।')) return;
+            if (!confirm('আপনি কি নিশ্চিত যে বইটি ফেরত নিয়েছেন?')) return;
 
             fetch('/admin/dashboard/return_book.php', {
                 method: 'POST',
@@ -316,7 +316,7 @@ unset($borrow);
             .then(res => res.json())
             .then(data => {
                 if (data.success) {
-                    showToast('বই ফেরত নেওয়া হয়েছে এবং ইনভেন্টরি আপডেট হয়েছে।');
+                    showToast('বইটি সফলভাবে ফেরত নেওয়া হয়েছে।');
                     setTimeout(() => location.reload(), 1000);
                 } else {
                     alert('ত্রুটি: ' + data.message);

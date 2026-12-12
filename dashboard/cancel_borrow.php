@@ -47,9 +47,7 @@ try {
     $stmt = $pdo->prepare("UPDATE borrows SET status = 'Cancelled', return_date = CURRENT_DATE WHERE id = ?");
     $stmt->execute([$borrow_id]);
 
-    // Restore inventory
-    $pdo->prepare("UPDATE books SET stock_qty = stock_qty + 1 WHERE id = ?")
-        ->execute([$borrow['book_id']]);
+    // Website borrow orders do not touch POS/admin inventory, so there is no stock to restore.
 
     // If there's an associated order, check if all items in that order are cancelled
     // and then cancel the order itself if needed, or just cancel the order anyway if it's a 1:1 match.

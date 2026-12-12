@@ -1,8 +1,8 @@
 <?php
 header('Content-Type: application/json');
-require_once '../includes/db_connect.php';
 
-// Disable error reporting output for clean JSON response
+// The customer website no longer exposes or depends on live stock.
+// Stock is managed exclusively from the website admin panel and the POS.
 error_reporting(0);
 ini_set('display_errors', 0);
 
@@ -19,18 +19,9 @@ if (empty($ids)) {
     exit;
 }
 
-try {
-    $placeholders = implode(',', array_fill(0, count($ids), '?'));
-    $stmt = $pdo->prepare("SELECT id, stock_qty, title FROM books WHERE id IN ($placeholders)");
-    $stmt->execute($ids);
-    $results = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-    $stocks = [];
-    foreach ($results as $row) {
-        $stocks[$row['id']] = (int)$row['stock_qty'];
-    }
-
-    echo json_encode(['success' => true, 'stocks' => $stocks]);
-} catch (Exception $e) {
-    echo json_encode(['success' => false, 'message' => $e->getMessage()]);
+$stocks = [];
+foreach ($ids as $id) {
+    $stocks[(int)$id] = 999;
 }
+
+echo json_encode(['success' => true, 'stocks' => $stocks]);

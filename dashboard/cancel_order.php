@@ -53,18 +53,8 @@ try {
         exit;
     }
 
-    // 2. Fetch items for this order
-    $itemStmt = $pdo->prepare("SELECT book_id, quantity FROM order_items WHERE order_id = ?");
-    $itemStmt->execute([$order_id]);
-    $items = $itemStmt->fetchAll();
-
-    // 3. Restore inventory
-    foreach ($items as $item) {
-        $pdo->prepare("UPDATE books SET stock_qty = stock_qty + ? WHERE id = ?")
-            ->execute([$item['quantity'], $item['book_id']]);
-    }
-
-    // 4. Update associated borrow records if any
+    // 2. Update associated borrow records if any
+    // Website orders do not touch POS/admin inventory, so there is no stock to restore.
     $pdo->prepare("UPDATE borrows SET status = 'Cancelled' WHERE order_id = ?")
         ->execute([$order_id]);
 

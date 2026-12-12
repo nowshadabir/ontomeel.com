@@ -26,8 +26,8 @@ if (!$borrow_id) {
 try {
     $pdo->beginTransaction();
 
-    // Fetch borrow record to get book_id
-    $stmt = $pdo->prepare("SELECT book_id, status FROM borrows WHERE id = ?");
+    // Fetch borrow record to get book_id and origin
+    $stmt = $pdo->prepare("SELECT book_id, status, order_id FROM borrows WHERE id = ?");
     $stmt->execute([$borrow_id]);
     $borrow = $stmt->fetch();
 
@@ -47,9 +47,12 @@ try {
     $pdo->prepare("UPDATE borrows SET status = 'Returned', return_date = CURRENT_DATE WHERE id = ?")
         ->execute([$borrow_id]);
 
-    // Restore inventory stock
-    $pdo->prepare("UPDATE books SET stock_qty = stock_qty + 1 WHERE id = ?")
-        ->execute([$borrow['book_id']]);
+    // Restore stock only for POS-origin borrows (they deducted stock when issued).
+    // Website borrow requests never touched POS/admin stock.
+    if (empty($borrow['order_id'])) {
+        $pdo->prepare("UPDATE books SET stock_qty = stock_qty + 1 WHERE id = ?")
+            ->execute([$borrow['book_id']]);
+    }
 
     $pdo->commit();
 
@@ -85,7 +88,7 @@ try {
         error_log("Mail Error in Return Book: " . $e->getMessage());
     }
 
-    echo json_encode(['success' => true, 'message' => 'Book returned and inventory updated']);
+    echo json_encode(['success' => true, 'message' => 'Book returned successfully']);
 
 } catch (PDOException $e) {
     $pdo->rollBack();

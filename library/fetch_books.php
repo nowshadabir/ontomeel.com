@@ -41,11 +41,6 @@ if (!in_array($product_type, ['all', 'Book', 'Inventory'], true)) {
     $product_type = 'all';
 }
 
-$stock = isset($_GET['stock']) ? trim((string)$_GET['stock']) : 'all';
-if (!in_array($stock, ['all', 'in_stock', 'out_of_stock'], true)) {
-    $stock = 'all';
-}
-
 $borrowable = isset($_GET['borrowable']) ? trim((string)$_GET['borrowable']) : 'all';
 if (!in_array($borrowable, ['all', '1', '0'], true)) {
     $borrowable = 'all';
@@ -121,12 +116,6 @@ if ($product_type !== 'all') {
     $params[] = $product_type;
 }
 
-if ($stock === 'in_stock') {
-    $where_clauses[] = "u.stock_qty > 0";
-} elseif ($stock === 'out_of_stock') {
-    $where_clauses[] = "u.stock_qty <= 0";
-}
-
 if ($borrowable === '1') {
     $where_clauses[] = "u.is_borrowable = 1";
 } elseif ($borrowable === '0') {
@@ -200,22 +189,21 @@ $order_by_sql = "";
 $order_params = [];
 
 if ($sort === 'price_asc') {
-    $order_by_sql = "ORDER BY (u.stock_qty > 0) DESC, u.sell_price ASC, u.id DESC";
+    $order_by_sql = "ORDER BY u.sell_price ASC, u.id DESC";
 } elseif ($sort === 'price_desc') {
-    $order_by_sql = "ORDER BY (u.stock_qty > 0) DESC, u.sell_price DESC, u.id DESC";
+    $order_by_sql = "ORDER BY u.sell_price DESC, u.id DESC";
 } elseif ($sort === 'newest') {
-    $order_by_sql = "ORDER BY (u.stock_qty > 0) DESC, u.created_at DESC, u.id DESC";
+    $order_by_sql = "ORDER BY u.created_at DESC, u.id DESC";
 } elseif ($sort === 'title_asc') {
-    $order_by_sql = "ORDER BY (u.stock_qty > 0) DESC, u.title ASC, u.id DESC";
+    $order_by_sql = "ORDER BY u.title ASC, u.id DESC";
 } elseif ($sort === 'author_asc') {
-    $order_by_sql = "ORDER BY (u.stock_qty > 0) DESC, u.author ASC, u.id DESC";
+    $order_by_sql = "ORDER BY u.author ASC, u.id DESC";
 } else {
     if ($has_search) {
         $exact_search = escapeLike($raw_search);
         $prefix_search = $exact_search . '%';
         $contains_search = '%' . $exact_search . '%';
         $order_by_sql = "ORDER BY 
-            (u.stock_qty > 0) DESC,
             (CASE 
                 WHEN u.title = ? THEN 1
                 WHEN u.title LIKE ? THEN 2
@@ -237,7 +225,7 @@ if ($sort === 'price_asc') {
             $raw_search
         ];
     } else {
-        $order_by_sql = "ORDER BY (u.stock_qty > 0) DESC, u.created_at DESC, u.id DESC";
+        $order_by_sql = "ORDER BY u.created_at DESC, u.id DESC";
     }
 }
 
@@ -281,7 +269,8 @@ foreach ($products as $prod) {
         'category' => (string)($prod['category_name'] ?? 'অন্যান্য'),
         'is_borrowable' => (int)($prod['is_borrowable'] ?? 0),
         'is_suggested' => (int)($prod['is_suggested'] ?? 0),
-        'stock_qty' => (int)($prod['stock_qty'] ?? 0),
+        // Website products are always shown as available; stock is admin/POS-only.
+        'stock_qty' => 999,
         'format' => (string)($prod['format'] ?? 'Paperback')
     ];
 }

@@ -170,9 +170,8 @@ function renderBooks(booksToRender) {
         const isSubscribed = localStorage.getItem('is_subscribed') === 'true';
         const delay = (index % 4) * 80;
 
-        // Check stock and borrow status
-        const isOutOfStock = parseInt(book.stock_qty) <= 0; const isLowStock = parseInt(book.stock_qty) > 0 && parseInt(book.stock_qty) <= 5;
-        const canBorrow = parseInt(book.is_borrowable) === 1 && !isOutOfStock;
+        // Products are always available on the website. Stock is managed in the admin/POS.
+        const canBorrow = parseInt(book.is_borrowable) === 1;
         
         const safeCategory = String(book.category || 'Uncategorized');
         const displayTitle = String(book.title || '').replace(/"/g, '&quot;');
@@ -194,30 +193,18 @@ function renderBooks(booksToRender) {
         }).replace(/"/g, '&quot;');
 
         const bookHTML = `
-                    <div class="book-card group reveal active ${isOutOfStock ? 'opacity-80' : ''}" style="transition-delay: ${delay}ms;">
+                    <div class="book-card group reveal active" style="transition-delay: ${delay}ms;">
                         <!-- Cover -->
                         <div class="relative book-cover-container aspect-[2/3] rounded-md overflow-hidden bg-gray-100 mb-4 shadow-sm border border-gray-100 skeleton">
-                            <img data-src="${book.img}" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 3'%3E%3C/svg%3E" alt="${displayTitle}" class="lazy-image object-cover w-full h-full transition-all duration-700 ${isOutOfStock ? 'grayscale' : ''}">
-                            
-                            ${isOutOfStock ? `
-                            <div class="stock-out-badge absolute top-4 left-4 bg-red-600/90 text-white text-[10px] font-bold px-3 py-1.5 rounded-full uppercase tracking-widest z-20 backdrop-blur-sm shadow-lg">
-                                স্টক আউট
-                            </div>` : (isLowStock ? `
-                            <div class="absolute top-4 left-4 bg-amber-500/90 text-white text-[10px] font-bold px-3 py-1.5 rounded-full uppercase tracking-widest z-20 backdrop-blur-sm shadow-lg">
-                                অল্প কিছু বাকি
-                            </div>` : '')}
+                            <img data-src="${book.img}" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2 3'%3E%3C/svg%3E" alt="${displayTitle}" class="lazy-image object-cover w-full h-full transition-all duration-700">
 
                         <!-- Overlay Actions -->
                         <div class="absolute inset-x-0 bottom-0 md:inset-0 bg-brand-900/95 md:bg-brand-900/70 opacity-0 group-hover:opacity-100 transition-all duration-300 flex flex-row md:flex-col justify-center items-center gap-2 md:gap-3 backdrop-blur-md md:backdrop-blur-sm p-2 md:p-0 z-30">
-                            ${isOutOfStock ? `
-                            <button disabled class="flex-1 md:flex-none md:w-3/4 bg-gray-700 text-gray-400 py-2 rounded-sm font-bold text-[10px] md:text-sm cursor-not-allowed border border-white/10">
-                                স্টকে নেই
-                            </button>` : `
                             <button onclick="addToCart(${actionData})" 
                                      class="flex-1 md:flex-none md:w-3/4 bg-brand-gold text-brand-900 py-2 rounded-sm font-bold transform md:translate-y-4 md:group-hover:translate-y-0 transition-all duration-400 hover:bg-white text-[10px] md:text-sm shadow-xl font-sans">
                                 <span class="md:hidden">কিনুন</span>
                                 <span class="hidden md:block">কিনুন ৳${book.price}</span>
-                            </button>`}
+                            </button>
                             
                             ${canBorrow ? `
                             <button onclick="borrowBook(${borrowData})" 
@@ -751,110 +738,5 @@ document.addEventListener('DOMContentLoaded', () => {
     if (typeof updateCartUI === 'function') updateCartUI();
     if (typeof updateBorrowCartUI === 'function') updateBorrowCartUI();
 });
-// --- 7. Real-time Stock Sync ---
-function startStockSync() {
-    // Initial check and then every 15 seconds
-    setTimeout(syncStockNow, 2000);
-    setInterval(syncStockNow, 15000);
-}
-
-async function syncStockNow() {
-    let ids = [];
-    document.querySelectorAll('.book-card').forEach(card => {
-        const link = card.querySelector('a[href*="id="]');
-        if (link) {
-            const match = link.href.match(/id=(\d+)/);
-            if (match) ids.push(match[1]);
-        }
-    });
-    
-    // Items in carts
-    const carts = ['antyam_cart', 'antyam_borrow_cart'];
-    carts.forEach(cartName => {
-        const cartData = JSON.parse(localStorage.getItem(cartName) || '[]');
-        cartData.forEach(item => {
-            if (item && item.id) ids.push(item.id);
-        });
-    });
-
-    ids = [...new Set(ids)];
-    if (ids.length === 0) return;
-
-    try {
-        let prefix = typeof PROJECT_ROOT !== 'undefined' ? PROJECT_ROOT : '/';
-        const response = await fetch(`${prefix}api/check_stock.php?ids=${ids.join(',')}`);
-        const data = await response.json();
-        if (data && data.success && data.stocks) updateUIWithRealtimeStock(data.stocks);
-    } catch (err) {
-        console.error("Stock sync error:", err);
-    }
-}
-
-function updateUIWithRealtimeStock(stockData) {
-    console.log("Starting real-time stock UI update with data:", stockData);
-    for (const [bookId, stock] of Object.entries(stockData)) {
-        const isOutOfStock = stock <= 0;
-        
-        // Update on-page buttons/badges
-        document.querySelectorAll('.book-card').forEach(card => {
-            const link = card.querySelector('a[href*="id="]');
-            if (link) {
-                const match = link.href.match(/[?&]id=(\d+)/);
-                const currentId = match ? match[1] : null;
-                if (currentId == bookId) {
-                    const titleEl = card.querySelector('h3');
-                    const title = titleEl ? titleEl.innerText : 'Unknown';
-                    console.log(`Matching card ${currentId} ("${title}") with stock entry ${bookId}: stock=${stock}`);
-                    const badge = card.querySelector('.stock-out-badge');
-                    const img = card.querySelector('img');
-                    const buyBtn = card.querySelector('button[onclick*="addToCart"]');
-
-                    if (isOutOfStock) {
-                        if (!badge) {
-                            const cover = card.querySelector('.book-cover-container') || card.querySelector('a');
-                            if (cover) {
-                                cover.insertAdjacentHTML('afterbegin', `<div class="stock-out-badge absolute top-4 left-4 bg-red-600/90 text-white text-[10px] font-bold px-3 py-1.5 rounded-full uppercase tracking-widest z-20 backdrop-blur-sm shadow-lg">স্টক আউট</div>`);
-                            }
-                        }
-                        if (img) img.classList.add('grayscale');
-                        if (buyBtn && !buyBtn.disabled) {
-                            buyBtn.disabled = true;
-                            buyBtn.className = "flex-1 md:flex-none md:w-3/4 bg-gray-700 text-gray-400 py-2 rounded-sm font-bold text-[10px] md:text-sm cursor-not-allowed border border-white/10";
-                            buyBtn.innerText = 'স্টকে নেই';
-                            buyBtn.onclick = null;
-                        }
-                    } else {
-                        // Re-enable if stock is back
-                        if (badge) badge.remove();
-                        if (img) img.classList.remove('grayscale');
-                        // Note: For button re-enabling, we'd need more logic, but user mostly cares about fixing the false positive stock out
-                    }
-                }
-            }
-        });
-
-        // Update Carts
-        ['antyam_cart', 'antyam_borrow_cart'].forEach(cartName => {
-            let currentCart = JSON.parse(localStorage.getItem(cartName) || '[]');
-            let changed = false;
-            currentCart.forEach(item => {
-                if (item.id == bookId && stock <= 0 && !item.isOutOfStock) {
-                    item.isOutOfStock = true;
-                    changed = true;
-                    if (typeof showToast === 'function') {
-                        showToast(`সতর্কতা: "${item.title}" স্টকে ফুরিয়ে গেছে!`);
-                    }
-                }
-            });
-            if (changed) {
-                localStorage.setItem(cartName, JSON.stringify(currentCart));
-                if (typeof updateCartUI === 'function') updateCartUI();
-                if (typeof updateBorrowCartUI === 'function') updateBorrowCartUI();
-                
-                // Specific for checkout pages
-                if (typeof loadCheckout === 'function') loadCheckout();
-            }
-        });
-    }
-}
-startStockSync();
+// Stock is intentionally not synced on the customer website.
+// Availability/stock is managed only from the website admin and the POS.

@@ -54,12 +54,8 @@ try {
     $prev_status = $order['order_status'];
     $is_borrow = ($order['notes'] === 'Borrow Order');
 
-    // Fetch items belonging to this order
-    $itemStmt = $pdo->prepare("SELECT book_id, quantity FROM order_items WHERE order_id = ?");
-    $itemStmt->execute([$order_id]);
-    $items = $itemStmt->fetchAll();
-
-    // ── Status Transition & Stock Logic ──────────────────────────────
+    // ── Status Transition Logic ──────────────────────────────
+    // Website orders are deliberately decoupled from POS/admin inventory.
     if ($status === 'Shipped') {
         $pdo->prepare("UPDATE orders SET order_status = 'Shipped' WHERE id = ?")->execute([$order_id]);
 
@@ -85,14 +81,6 @@ try {
         }
 
     } elseif ($status === 'Cancelled' && $prev_status !== 'Cancelled') {
-        // Order cancelled from active state: restore inventory
-        foreach ($items as $item) {
-            if (!empty($item['book_id'])) {
-                $pdo->prepare("UPDATE books SET stock_qty = stock_qty + ? WHERE id = ?")
-                    ->execute([$item['quantity'], $item['book_id']]);
-            }
-        }
-
         // Cancel borrow records if borrow order
         if ($is_borrow) {
             $pdo->prepare("UPDATE borrows SET status = 'Cancelled', return_date = CURRENT_DATE
@@ -123,14 +111,6 @@ try {
         $pdo->prepare("UPDATE orders SET order_status = 'Cancelled' WHERE id = ?")->execute([$order_id]);
 
     } elseif ($prev_status === 'Cancelled' && $status !== 'Cancelled') {
-        // Re-activating a previously cancelled order: re-deduct book stock
-        foreach ($items as $item) {
-            if (!empty($item['book_id'])) {
-                $pdo->prepare("UPDATE books SET stock_qty = GREATEST(0, stock_qty - ?) WHERE id = ?")
-                    ->execute([$item['quantity'], $item['book_id']]);
-            }
-        }
-
         $pdo->prepare("UPDATE orders SET order_status = ? WHERE id = ?")->execute([$status, $order_id]);
 
     } else {

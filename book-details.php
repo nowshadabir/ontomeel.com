@@ -154,7 +154,7 @@ include __DIR__ . '/includes/header.php';
                         </div>
                     </div>
 
-                    <!-- Price & Stock -->
+                    <!-- Price -->
                     <?php 
                         $has_discount = ($book['discount_price'] > 0 && $book['discount_price'] < $book['sell_price']);
                         $effective_price = $has_discount ? $book['discount_price'] : $book['sell_price'];
@@ -168,17 +168,6 @@ include __DIR__ . '/includes/header.php';
                                     <span class="text-lg text-gray-400 line-through font-anek">৳<?php echo (int)$book['sell_price']; ?></span>
                                 <?php endif; ?>
                             </div>
-                        </div>
-                        <div>
-                            <p class="text-[10px] text-gray-400 uppercase font-bold tracking-widest mb-1">স্টক স্ট্যাটাস
-                            </p>
-                            <?php if ($book['stock_qty'] > 0): ?>
-                                <span
-                                    class="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-bold"><?php echo (int)$book['stock_qty']; ?> In Stock</span>
-                            <?php else: ?>
-                                <span class="bg-red-100 text-red-700 px-3 py-1 rounded-full text-xs font-bold">আউট অফ
-                                    স্টক</span>
-                            <?php endif; ?>
                         </div>
                     </div>
 
