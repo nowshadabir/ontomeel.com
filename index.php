@@ -90,6 +90,7 @@ $all_books_db = [];
     <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 sm:gap-4 md:gap-5" id="book-grid">
         <?php foreach ($suggested_books as $index => $book): 
             $book_url = !empty($book['slug']) ? 'books/' . urlencode($book['slug']) : 'book-details.php?id=' . $book['id'];
+            $in_store = (int)($book['stock_qty'] ?? 0) > 0;
         ?>
             <div class="book-card reveal active" style="transition-delay: <?php echo ($index % 5) * 40; ?>ms">
                 <a href="<?php echo $book_url; ?>" class="block group relative aspect-[2/3] rounded-xl overflow-hidden mb-2.5 shadow-sm hover:shadow-xl transition-all duration-500 border border-gray-100">
@@ -112,6 +113,16 @@ $all_books_db = [];
                         <a href="<?php echo $book_url; ?>"><?php echo htmlspecialchars($book['title']); ?></a>
                     </h3>
                     <p class="text-gray-500 text-xs font-light truncate"><?php echo htmlspecialchars($book['author']); ?></p>
+                    <div class="flex items-center justify-center gap-1.5 mt-1.5">
+                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold border <?php echo $in_store ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-600 border-rose-200'; ?>"
+                            title="দোকানে <?php echo $in_store ? 'আছে' : 'নেই'; ?>">
+                            In-store <?php echo $in_store ? '✓' : '✗'; ?>
+                        </span>
+                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"
+                            title="অনলাইনে সবসময় অর্ডার করা যাবে">
+                            Online ✓
+                        </span>
+                    </div>
                     <?php 
                         $has_discount = ($book['discount_price'] > 0 && $book['discount_price'] < $book['sell_price']);
                         $effective_price = $has_discount ? $book['discount_price'] : $book['sell_price'];

@@ -170,8 +170,9 @@ function renderBooks(booksToRender) {
         const isSubscribed = localStorage.getItem('is_subscribed') === 'true';
         const delay = (index % 4) * 80;
 
-        // Products are always available on the website. Stock is managed in the admin/POS.
+        // Online is always available. In-store is a simple yes/no based on real stock.
         const canBorrow = parseInt(book.is_borrowable) === 1;
+        const inStore = book.in_store !== undefined ? !!book.in_store : parseInt(book.stock_qty) > 0;
         
         const safeCategory = String(book.category || 'Uncategorized');
         const displayTitle = String(book.title || '').replace(/"/g, '&quot;');
@@ -233,6 +234,10 @@ function renderBooks(booksToRender) {
                                 <h3 class="font-serif text-base md:text-lg text-brand-900 mt-1 truncate font-bold transition-colors">${displayTitle}</h3>
                             </a>
                             <p class="text-gray-500 text-xs md:text-sm font-light mt-1">${String(book.author || '')}</p>
+                            <div class="flex items-center justify-center gap-1.5 mt-1.5">
+                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold border ${inStore ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-600 border-rose-200'}" title="দোকানে ${inStore ? 'আছে' : 'নেই'}">In-store ${inStore ? '✓' : '✗'}</span>
+                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200" title="অনলাইনে সবসময় অর্ডার করা যাবে">Online ✓</span>
+                            </div>
                         </div>
                     </div>
                 `;
