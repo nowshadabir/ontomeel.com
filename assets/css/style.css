@@ -57,6 +57,108 @@ body {
     box-shadow: 15px 25px 30px -5px rgba(0, 0, 0, 0.15), -5px -5px 15px rgba(255, 255, 255, 0.8);
 }
 
+/* Storefront availability: Online is always available, In-store follows real stock */
+.availability-group {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    padding: 4px;
+    border: 1px solid #ece7dd;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(28, 25, 23, 0.04);
+    vertical-align: middle;
+}
+
+.availability-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 7px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-family: 'Anek Bangla', 'Inter', sans-serif;
+    font-size: 9.5px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+}
+
+.availability-ico {
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
+    opacity: 0.9;
+}
+
+.availability-chip--in-yes,
+.availability-chip--online {
+    color: #047857;
+    background: #ecfdf5;
+    border-color: #a7f3d0;
+}
+
+.availability-chip--in-no {
+    color: #be123c;
+    background: #fff1f2;
+    border-color: #fecdd3;
+}
+
+.availability-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    color: #fff;
+    flex-shrink: 0;
+}
+
+.availability-status svg {
+    width: 9px;
+    height: 9px;
+}
+
+.availability-status--yes {
+    background: #10b981;
+}
+
+.availability-status--no {
+    background: #f43f5e;
+}
+
+.availability-group--lg {
+    gap: 8px;
+    padding: 7px;
+    border-radius: 18px;
+}
+
+.availability-group--lg .availability-chip {
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    font-size: 12px;
+}
+
+.availability-group--lg .availability-ico {
+    width: 16px;
+    height: 16px;
+}
+
+.availability-group--lg .availability-status {
+    width: 20px;
+    height: 20px;
+}
+
+.availability-group--lg .availability-status svg {
+    width: 12px;
+    height: 12px;
+}
+
 /* Premium button hover */
 .btn-premium {
     position: relative;

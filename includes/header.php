@@ -62,10 +62,10 @@ $resolved_og_image = !empty($og_image) ? (preg_match('/^https?:\/\//i', $og_imag
     <script src="<?php echo $path_prefix ?? ''; ?>assets/js/tailwind-config.js"></script>
 
     <!-- Custom JS - Version controlled for cache management -->
-    <script src="<?php echo $path_prefix ?? ''; ?>assets/js/script.js?v=2.0.5" defer></script>
+    <script src="<?php echo $path_prefix ?? ''; ?>assets/js/script.js?v=2.0.6" defer></script>
 
     <!-- Custom Styles - Version controlled for cache management -->
-    <link rel="stylesheet" href="<?php echo $path_prefix ?? ''; ?>assets/css/style.css?v=2.0.1">
+    <link rel="stylesheet" href="<?php echo $path_prefix ?? ''; ?>assets/css/style.css?v=2.0.3">
 
     <!-- favicon -->
     <link rel="icon" href="<?php echo $path_prefix ?? ''; ?>assets/img/logo.webp">

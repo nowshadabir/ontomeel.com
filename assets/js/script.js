@@ -136,6 +136,24 @@ if (document.readyState === 'loading') {
     observeImages();
 }
 
+// Shared markup for the storefront availability component.
+// Online is always available; In-store follows the real POS/stock quantity.
+function availabilityBadgesHtml(inStore, size = 'sm') {
+    const groupClass = size === 'lg' ? ' availability-group--lg' : '';
+    const inClass = inStore ? 'availability-chip--in-yes' : 'availability-chip--in-no';
+    const statusClass = inStore ? 'availability-status--yes' : 'availability-status--no';
+    const inLabel = inStore ? 'দোকানে আছে' : 'দোকানে নেই';
+    const storeIcon = `<svg class="availability-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v10h16V9"/><path d="M3 9a2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0"/><path d="M9 19v-5h6v5"/></svg>`;
+    const globeIcon = `<svg class="availability-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.7 2.8 2.7 15.2 0 18"/><path d="M12 3c-2.7 2.8-2.7 15.2 0 18"/></svg>`;
+    const checkIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>`;
+    const xIcon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
+
+    return `<span class="availability-group${groupClass}" aria-label="Availability">
+        <span class="availability-chip ${inClass}" title="${inLabel}">${storeIcon}<span>In-store</span><span class="availability-status ${statusClass}">${inStore ? checkIcon : xIcon}</span></span>
+        <span class="availability-chip availability-chip--online" title="অনলাইনে সবসময় অর্ডার করা যাবে">${globeIcon}<span>Online</span><span class="availability-status availability-status--yes">${checkIcon}</span></span>
+    </span>`;
+}
+
 // Render Books
 function renderBooks(booksToRender) {
     const bookGrid = document.getElementById('book-grid');
@@ -234,9 +252,8 @@ function renderBooks(booksToRender) {
                                 <h3 class="font-serif text-base md:text-lg text-brand-900 mt-1 truncate font-bold transition-colors">${displayTitle}</h3>
                             </a>
                             <p class="text-gray-500 text-xs md:text-sm font-light mt-1">${String(book.author || '')}</p>
-                            <div class="flex items-center justify-center gap-1.5 mt-1.5">
-                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold border ${inStore ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-600 border-rose-200'}" title="দোকানে ${inStore ? 'আছে' : 'নেই'}">In-store ${inStore ? '✓' : '✗'}</span>
-                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200" title="অনলাইনে সবসময় অর্ডার করা যাবে">Online ✓</span>
+                            <div class="mt-1.5 flex justify-center">
+                                ${availabilityBadgesHtml(inStore, 'sm')}
                             </div>
                         </div>
                     </div>

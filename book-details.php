@@ -173,17 +173,8 @@ include __DIR__ . '/includes/header.php';
                     </div>
 
                     <!-- Availability: online always available, in-store depends on real stock -->
-                    <div class="flex flex-wrap items-center gap-2 mt-4">
-                        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border <?php echo $in_store ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-600 border-rose-200'; ?>"
-                            title="দোকানে <?php echo $in_store ? 'আছে' : 'নেই'; ?>">
-                            <span class="w-1.5 h-1.5 rounded-full <?php echo $in_store ? 'bg-emerald-500' : 'bg-rose-500'; ?>"></span>
-                            In-store <?php echo $in_store ? '✓' : '✗'; ?>
-                        </span>
-                        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"
-                            title="অনলাইনে সবসময় অর্ডার করা যাবে">
-                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                            Online ✓
-                        </span>
+                    <div class="mt-4">
+                        <?php echo availability_badges($in_store, 'lg'); ?>
                     </div>
 
                     <!-- Description -->

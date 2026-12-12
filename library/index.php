@@ -205,6 +205,10 @@ if (!function_exists('bn_num')) {
         return str_replace(range(0, 9), $bn_digits, (string)$num);
     }
 }
+
+// Loaded after the library's own image/number helpers so its getBookImage()
+// signature is not replaced. This gives us availability_badges().
+require_once __DIR__ . '/../includes/helpers.php';
 ?>
 
 <style>
@@ -478,15 +482,8 @@ if (!function_exists('bn_num')) {
                             <span class="text-[9px] font-semibold uppercase tracking-wider text-stone-400 mb-0.5 truncate">
                                 <?php echo htmlspecialchars($book['category_name'] ?? 'অন্যান্য'); ?>
                             </span>
-                            <div class="flex flex-wrap items-center gap-1 mt-1 mb-1.5">
-                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold border <?php echo $in_store ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-600 border-rose-200'; ?>"
-                                    title="দোকানে <?php echo $in_store ? 'আছে' : 'নেই'; ?>">
-                                    In-store <?php echo $in_store ? '✓' : '✗'; ?>
-                                </span>
-                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                    title="অনলাইনে সবসময় অর্ডার করা যাবে">
-                                    Online ✓
-                                </span>
+                            <div class="mt-1 mb-1.5">
+                                <?php echo availability_badges($in_store, 'sm'); ?>
                             </div>
                             <a href="<?php echo $book_url; ?>" class="block">
                                 <h3 class="font-serif text-[13px] font-bold text-brand-900 group-hover:text-brand-gold transition-colors line-clamp-1 leading-snug">
@@ -795,9 +792,8 @@ if (!function_exists('bn_num')) {
                                     <span class="text-[10px] font-bold text-brand-gold bg-[#faf8f5] px-2 py-0.5 rounded">${escapeHtml(book.category)}</span>
                                     <span class="text-xs font-bold text-brand-900">৳${book.price}</span>
                                 </div>
-                                <div class="flex items-center gap-1.5 mt-1">
-                                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold ${inStore ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}">In-store ${inStore ? '✓' : '✗'}</span>
-                                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700">Online ✓</span>
+                                <div class="mt-1">
+                                    ${availabilityBadgesHtml(inStore, 'sm')}
                                 </div>
                             </div>
                         </a>`;
@@ -971,15 +967,8 @@ if (!function_exists('bn_num')) {
                         </a>
                         <div class="p-2.5 sm:p-3 flex-1 flex flex-col">
                             <span class="text-[9px] font-semibold uppercase tracking-wider text-stone-400 mb-0.5 truncate">${escapeHtml(book.category)}</span>
-                            <div class="flex flex-wrap items-center gap-1 mt-1 mb-1.5">
-                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold border ${inStore ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-600 border-rose-200'}"
-                                    title="দোকানে ${inStore ? 'আছে' : 'নেই'}">
-                                    In-store ${inStore ? '✓' : '✗'}
-                                </span>
-                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                    title="অনলাইনে সবসময় অর্ডার করা যাবে">
-                                    Online ✓
-                                </span>
+                            <div class="mt-1 mb-1.5">
+                                ${availabilityBadgesHtml(inStore, 'sm')}
                             </div>
                             <a href="${bookUrl}" class="block">
                                 <h3 class="font-serif text-[13px] font-bold text-brand-900 group-hover:text-brand-gold transition-colors line-clamp-1 leading-snug">${escapeHtml(book.title)}</h3>

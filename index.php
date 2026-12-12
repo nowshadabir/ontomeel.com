@@ -113,15 +113,8 @@ $all_books_db = [];
                         <a href="<?php echo $book_url; ?>"><?php echo htmlspecialchars($book['title']); ?></a>
                     </h3>
                     <p class="text-gray-500 text-xs font-light truncate"><?php echo htmlspecialchars($book['author']); ?></p>
-                    <div class="flex items-center justify-center gap-1.5 mt-1.5">
-                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold border <?php echo $in_store ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-600 border-rose-200'; ?>"
-                            title="দোকানে <?php echo $in_store ? 'আছে' : 'নেই'; ?>">
-                            In-store <?php echo $in_store ? '✓' : '✗'; ?>
-                        </span>
-                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"
-                            title="অনলাইনে সবসময় অর্ডার করা যাবে">
-                            Online ✓
-                        </span>
+                    <div class="flex justify-center mt-1.5">
+                        <?php echo availability_badges($in_store, 'sm'); ?>
                     </div>
                     <?php 
                         $has_discount = ($book['discount_price'] > 0 && $book['discount_price'] < $book['sell_price']);
