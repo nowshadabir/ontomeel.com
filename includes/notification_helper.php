@@ -464,7 +464,6 @@ function send_sms_instantly($number, $message)
         curl_setopt($ch, CURLOPT_TIMEOUT, 6);
         $response = curl_exec($ch);
         $curlError = curl_error($ch);
-        curl_close($ch);
 
         if ($curlError) {
             $log_entry = "[" . date('Y-m-d H:i:s') . "] SMS_CURL_ERROR: Number: {$clean} | Error: {$curlError}\n";
@@ -516,6 +515,5 @@ function trigger_worker()
     curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
 
     curl_exec($ch);
-    curl_close($ch);
     return true; // Assume triggered successfully
 }

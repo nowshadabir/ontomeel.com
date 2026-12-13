@@ -90,7 +90,6 @@ function downloadAndOptimizeImage($url_or_name, $target_dir, $prefix = 'cover', 
     $data = curl_exec($ch);
     $http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $content_type = curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
-    curl_close($ch);
 
     if (!$data || $http_code < 200 || $http_code >= 300) {
         // Return null or external url

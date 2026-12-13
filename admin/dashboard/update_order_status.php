@@ -2,11 +2,15 @@
 // admin/dashboard/update_order_status.php
 // Order Status and Payment Status Management with Automatic Email & SMS Notifications
 
+// JSON endpoint: never print PHP notices/warnings into the response (they are still logged).
+ini_set('display_errors', '0');
+
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 require_once __DIR__ . '/../../includes/db_connect.php';
 require_once __DIR__ . '/../../includes/notification_helper.php';
+require_once __DIR__ . '/includes/fulfillment_helper.php';
 
 header('Content-Type: application/json');
 
@@ -38,6 +42,7 @@ if (!in_array($status, $allowed_statuses, true)) {
 }
 
 try {
+    ensureFulfillmentColumns($pdo);
     $pdo->beginTransaction();
 
     // Fetch current order record
@@ -54,8 +59,70 @@ try {
     $prev_status = $order['order_status'];
     $is_borrow = ($order['notes'] === 'Borrow Order');
 
+    // ── Fulfillment: copies from our stock vs. managed from outside ──
+    $fiStmt = $pdo->prepare("SELECT oi.id, oi.book_id, COALESCE(oi.quantity, 1) AS quantity,
+                                    COALESCE(oi.item_type, 'Book') AS item_type, oi.store_qty,
+                                    COALESCE(b.title, ii.item_name, 'Item') AS title
+                             FROM order_items oi
+                             LEFT JOIN books b ON COALESCE(oi.item_type, 'Book') = 'Book' AND b.id = oi.book_id
+                             LEFT JOIN inventory_items ii ON oi.item_type = 'Inventory' AND ii.id = oi.book_id
+                             WHERE oi.order_id = ? AND oi.book_id IS NOT NULL FOR UPDATE");
+    $fiStmt->execute([$order_id]);
+    $fulfill_items = $fiStmt->fetchAll();
+
+    $is_allocated = false;
+    foreach ($fulfill_items as $fi) {
+        if ($fi['store_qty'] !== null) { $is_allocated = true; break; }
+    }
+
+    $needs_allocation = !$is_borrow && $fulfill_items && !$is_allocated
+        && in_array($status, FULFILLMENT_STATUSES, true)
+        && in_array($prev_status, FULFILLMENT_FROM_STATUSES, true);
+
+    if ($needs_allocation) {
+        $alloc = $_POST['store_qty'] ?? null; // [order_item_id => copies from stock]
+        if (!is_array($alloc)) {
+            $pdo->rollBack();
+            echo json_encode(['success' => false, 'message' => 'প্রতিটি আইটেমের কয়টি স্টক থেকে দেওয়া হচ্ছে তা নির্বাচন করুন।']);
+            exit();
+        }
+
+        foreach ($fulfill_items as $fi) {
+            $qty = max(1, (int)$fi['quantity']);
+            $store = isset($alloc[$fi['id']]) ? (int)$alloc[$fi['id']] : -1;
+            if ($store < 0 || $store > $qty) {
+                $pdo->rollBack();
+                echo json_encode(['success' => false, 'message' => "{$fi['title']}: স্টক থেকে ০ থেকে {$qty} এর মধ্যে সংখ্যা দিন।"]);
+                exit();
+            }
+
+            if ($store > 0) {
+                if ($fi['item_type'] === 'Inventory') {
+                    $sStmt = $pdo->prepare("SELECT quantity FROM inventory_items WHERE id = ? FOR UPDATE");
+                } else {
+                    $sStmt = $pdo->prepare("SELECT stock_qty FROM books WHERE id = ? FOR UPDATE");
+                }
+                $sStmt->execute([$fi['book_id']]);
+                $available = (int)$sStmt->fetchColumn();
+                if ($available < $store) {
+                    $pdo->rollBack();
+                    echo json_encode(['success' => false, 'message' => "{$fi['title']}: স্টকে আছে {$available}টি, {$store}টি দেওয়া সম্ভব নয়।"]);
+                    exit();
+                }
+                if ($fi['item_type'] === 'Inventory') {
+                    $pdo->prepare("UPDATE inventory_items SET quantity = quantity - ? WHERE id = ?")->execute([$store, $fi['book_id']]);
+                } else {
+                    $pdo->prepare("UPDATE books SET stock_qty = stock_qty - ? WHERE id = ?")->execute([$store, $fi['book_id']]);
+                }
+            }
+
+            $pdo->prepare("UPDATE order_items SET store_qty = ?, outside_qty = ? WHERE id = ?")
+                ->execute([$store, $qty - $store, $fi['id']]);
+        }
+    }
+
     // ── Status Transition Logic ──────────────────────────────
-    // Website orders are deliberately decoupled from POS/admin inventory.
+    // Stock is only touched by the fulfillment split above (and restored on cancel).
     if ($status === 'Shipped') {
         $pdo->prepare("UPDATE orders SET order_status = 'Shipped' WHERE id = ?")->execute([$order_id]);
 
@@ -81,6 +148,18 @@ try {
         }
 
     } elseif ($status === 'Cancelled' && $prev_status !== 'Cancelled') {
+        // Return copies that were given from our stock
+        foreach ($fulfill_items as $fi) {
+            if ((int)$fi['store_qty'] > 0) {
+                if ($fi['item_type'] === 'Inventory') {
+                    $pdo->prepare("UPDATE inventory_items SET quantity = quantity + ? WHERE id = ?")->execute([(int)$fi['store_qty'], $fi['book_id']]);
+                } else {
+                    $pdo->prepare("UPDATE books SET stock_qty = stock_qty + ? WHERE id = ?")->execute([(int)$fi['store_qty'], $fi['book_id']]);
+                }
+            }
+        }
+        $pdo->prepare("UPDATE order_items SET store_qty = NULL, outside_qty = NULL WHERE order_id = ?")->execute([$order_id]);
+
         // Cancel borrow records if borrow order
         if ($is_borrow) {
             $pdo->prepare("UPDATE borrows SET status = 'Cancelled', return_date = CURRENT_DATE

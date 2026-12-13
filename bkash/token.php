@@ -36,12 +36,10 @@ $resultdata = curl_exec($url);
 // Check for curl errors
 if (curl_errno($url)) {
     $curl_error = curl_error($url);
-    curl_close($url);
     echo json_encode(['error' => 'cURL Error: ' . $curl_error]);
     exit();
 }
 
-curl_close($url);
 $response = json_decode($resultdata, true);
 
 if (isset($response['id_token'])) {

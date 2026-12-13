@@ -3,6 +3,8 @@
 // Dedicated Management Page for All Store Orders (White & Cream UI)
 
 require_once __DIR__ . '/includes/admin_helpers.php';
+require_once __DIR__ . '/includes/fulfillment_helper.php';
+ensureFulfillmentColumns($pdo);
 $current_page = 'orders';
 $page_title = 'অর্ডারসমূহ';
 
@@ -55,10 +57,12 @@ foreach ($admin_orders as $ord) {
 // Pre-fetch all order items
 $all_order_items_stmt = $pdo->query("SELECT oi.*, 
                                       COALESCE(oi.unit_price, 0) as price,
-                                      COALESCE(b.title, po.title, 'বই') as title, 
-                                      COALESCE(b.cover_image, po.cover_image) as cover_image 
+                                      COALESCE(b.title, ii.item_name, po.title, 'Item') as title, 
+                                      COALESCE(b.cover_image, ii.cover_image, po.cover_image) as cover_image,
+                                      CASE WHEN oi.item_type = 'Inventory' THEN ii.quantity ELSE b.stock_qty END as current_stock
                                FROM order_items oi 
-                               LEFT JOIN books b ON oi.book_id = b.id 
+                               LEFT JOIN books b ON COALESCE(oi.item_type, 'Book') = 'Book' AND oi.book_id = b.id
+                               LEFT JOIN inventory_items ii ON oi.item_type = 'Inventory' AND oi.book_id = ii.id
                                LEFT JOIN pre_orders po ON oi.preorder_id = po.id");
 $all_order_items = $all_order_items_stmt->fetchAll(PDO::FETCH_ASSOC);
 
@@ -267,8 +271,8 @@ function getOrderItems($order_id, $order_items_by_order) {
                             <?php else: ?>
                                 <?php foreach ($admin_orders as $order):
                                     $items = getOrderItems($order['id'], $order_items_by_order);
-                                    $items_list = implode(', ', array_column($items, 'title'));
-                                    $item_count = count($items);
+                                    $items_list = implode(', ', array_map(fn($it) => $it['title'] . (((int)($it['quantity'] ?? 1)) > 1 ? ' ×' . (int)$it['quantity'] : ''), $items));
+                                    $item_count = array_sum(array_map(fn($it) => max(1, (int)($it['quantity'] ?? 1)), $items));
                                     
                                     $status_val = $order['order_status'];
                                     $pay_status_val = $order['payment_status'];
@@ -407,7 +411,7 @@ function getOrderItems($order_id, $order_items_by_order) {
                                             </button>
 
                                             <!-- Status Change Trigger -->
-                                            <button onclick="openStatusChangeModal(<?php echo $order['id']; ?>, '<?php echo htmlspecialchars($status_val); ?>', '<?php echo htmlspecialchars($pay_status_val); ?>')"
+                                            <button onclick='openStatusChangeModal(<?php echo (int)$order['id']; ?>, <?php echo htmlspecialchars(json_encode($status_val), ENT_QUOTES); ?>, <?php echo htmlspecialchars(json_encode($pay_status_val), ENT_QUOTES); ?>, <?php echo htmlspecialchars(json_encode($items), ENT_QUOTES); ?>, <?php echo ($order['notes'] === 'Borrow Order') ? 'true' : 'false'; ?>)'
                                                 class="px-2.5 py-1.5 bg-stone-900 hover:bg-stone-800 text-white font-semibold rounded-lg text-xs transition-colors shadow-xs" title="স্ট্যাটাস পরিবর্তন">
                                                 আপডেট
                                             </button>
@@ -469,6 +473,7 @@ function getOrderItems($order_id, $order_items_by_order) {
                                 <tr>
                                     <th class="py-2.5 px-4 font-bold">বই</th>
                                     <th class="py-2.5 px-4 font-bold text-center">পরিমাণ</th>
+                                    <th class="py-2.5 px-4 font-bold text-center">সোর্স</th>
                                     <th class="py-2.5 px-4 font-bold text-right">একক মূল্য</th>
                                     <th class="py-2.5 px-4 font-bold text-right">মোট</th>
                                 </tr>
@@ -516,7 +521,7 @@ function getOrderItems($order_id, $order_items_by_order) {
 
     <!-- Status Change Modal -->
     <div id="statusChangeModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-stone-900/40 backdrop-blur-xs">
-        <div class="bg-white border border-[#e7e3da] w-full max-w-md rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+        <div class="bg-white border border-[#e7e3da] w-full max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl shadow-2xl overflow-hidden flex flex-col">
             <div class="p-6 border-b border-[#e7e3da] flex justify-between items-center bg-[#faf8f5]">
                 <h3 class="text-sm font-bold text-stone-900 font-mono uppercase">অর্ডার স্ট্যাটাস আপডেট</h3>
                 <button onclick="closeStatusChangeModal()" class="text-stone-400 hover:text-stone-800 p-1.5 rounded-lg hover:bg-[#eae5db]">
@@ -549,6 +554,32 @@ function getOrderItems($order_id, $order_items_by_order) {
                         <option value="Failed">Failed (ব্যর্থ)</option>
                     </select>
                 </div>
+
+                <!-- Fulfillment split: copies from our stock vs. managed from outside -->
+                <div id="allocSection" class="hidden">
+                    <label class="block text-xs font-mono text-stone-600 font-bold uppercase mb-1.5">স্টক থেকে কয়টি দেওয়া হচ্ছে</label>
+                    <div class="border border-[#e7e3da] rounded-xl overflow-hidden">
+                        <table class="w-full text-xs font-mono">
+                            <thead class="bg-[#f4f1ea] text-stone-600 text-[11px]">
+                                <tr>
+                                    <th class="py-2 px-3 text-left font-bold">আইটেম</th>
+                                    <th class="py-2 px-2 text-center font-bold">অর্ডার</th>
+                                    <th class="py-2 px-2 text-center font-bold">স্টকে আছে</th>
+                                    <th class="py-2 px-2 text-center font-bold">স্টক থেকে</th>
+                                    <th class="py-2 px-2 text-center font-bold">বাইরে থেকে</th>
+                                </tr>
+                            </thead>
+                            <tbody id="allocBody" class="divide-y divide-[#e7e3da] text-stone-800"></tbody>
+                        </table>
+                    </div>
+                    <div class="flex flex-wrap gap-2 mt-2">
+                        <button type="button" onclick="setAllocation('max')" class="px-2.5 py-1 bg-[#f4f1ea] hover:bg-[#eae5db] border border-[#d8d3c7] rounded-md text-[11px] font-semibold text-stone-700">যতটা সম্ভব স্টক থেকে</button>
+                        <button type="button" onclick="setAllocation('outside')" class="px-2.5 py-1 bg-[#f4f1ea] hover:bg-[#eae5db] border border-[#d8d3c7] rounded-md text-[11px] font-semibold text-stone-700">সব বাইরে থেকে</button>
+                    </div>
+                    <p class="text-[11px] text-stone-500 mt-2">শুধু "স্টক থেকে" দেওয়া কপিগুলো ইনভেন্টরি থেকে কমবে। অর্ডার বাতিল করলে সেগুলো স্টকে ফেরত যাবে।</p>
+                </div>
+
+                <div id="allocSummary" class="hidden p-3 bg-[#faf8f5] border border-[#e7e3da] rounded-xl text-[11px] font-mono text-stone-700"></div>
 
                 <div class="p-3 bg-[#faf8f5] border border-[#e7e3da] rounded-xl text-[11px] text-stone-600 space-y-1.5 font-sans">
                     <div class="flex items-center gap-2">
@@ -662,6 +693,7 @@ function getOrderItems($order_id, $order_items_by_order) {
                     <tr>
                         <td class="py-2.5 px-4 font-sans text-xs text-stone-900 font-medium">${item.title || 'বই'}</td>
                         <td class="py-2.5 px-4 text-center text-stone-600">${item.quantity || 1}</td>
+                        <td class="py-2.5 px-4 text-center text-[11px] text-stone-600">${item.store_qty !== null && item.store_qty !== undefined ? `স্টক ${item.store_qty} · বাইরে ${item.outside_qty}` : (item.book_id ? '<span class="text-stone-400">নির্ধারিত হয়নি</span>' : '—')}</td>
                         <td class="py-2.5 px-4 text-right text-stone-600">৳${parseFloat(item.price || 0).toLocaleString()}</td>
                         <td class="py-2.5 px-4 text-right font-bold text-stone-900">৳${itemTotal.toLocaleString()}</td>
                     </tr>
@@ -683,14 +715,99 @@ function getOrderItems($order_id, $order_items_by_order) {
             document.getElementById('orderDetailsModal').classList.remove('flex');
         }
 
-        function openStatusChangeModal(orderId, orderStatus, payStatus) {
+        // ── Fulfillment split (stock vs. outside) ──
+        const FULFILLMENT_STATUSES = ['Confirmed', 'Shipped', 'Delivered'];
+        const FULFILLMENT_FROM_STATUSES = ['Processing', 'On Hold', 'Confirmed', 'Cancelled'];
+        let statusModalCtx = { prevStatus: '', items: [], isBorrow: false };
+
+        function escHtml(s) {
+            return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        function stockItems() {
+            return statusModalCtx.items.filter(it => it.book_id);
+        }
+
+        function isAllocated() {
+            return stockItems().some(it => it.store_qty !== null && it.store_qty !== undefined);
+        }
+
+        function refreshAllocationUI() {
+            const status = document.getElementById('statusOrderSelect').value;
+            const section = document.getElementById('allocSection');
+            const summary = document.getElementById('allocSummary');
+            const items = stockItems();
+
+            const needs = !statusModalCtx.isBorrow && items.length > 0 && !isAllocated()
+                && FULFILLMENT_STATUSES.includes(status)
+                && FULFILLMENT_FROM_STATUSES.includes(statusModalCtx.prevStatus);
+
+            section.classList.toggle('hidden', !needs);
+            section.querySelectorAll('input').forEach(inp => inp.disabled = !needs);
+
+            if (isAllocated()) {
+                summary.innerHTML = '<div class="font-bold text-stone-900 mb-1">ফুলফিলমেন্ট</div>' + items.map(it =>
+                    `<div>${escHtml(it.title)}: স্টক থেকে ${it.store_qty}টি · বাইরে থেকে ${it.outside_qty}টি</div>`).join('');
+                summary.classList.remove('hidden');
+            } else {
+                summary.classList.add('hidden');
+            }
+        }
+
+        function buildAllocationRows() {
+            const body = document.getElementById('allocBody');
+            body.innerHTML = stockItems().map(it => {
+                const qty = Math.max(1, parseInt(it.quantity) || 1);
+                const stock = Math.max(0, parseInt(it.current_stock) || 0);
+                const def = Math.min(qty, stock);
+                return `
+                    <tr data-qty="${qty}" data-stock="${stock}">
+                        <td class="py-2 px-3 font-sans">${escHtml(it.title)}</td>
+                        <td class="py-2 px-2 text-center">${qty}</td>
+                        <td class="py-2 px-2 text-center ${stock < qty ? 'text-rose-600 font-bold' : ''}">${stock}</td>
+                        <td class="py-2 px-2 text-center">
+                            <input type="number" name="store_qty[${it.id}]" min="0" max="${Math.min(qty, stock)}" value="${def}"
+                                oninput="onAllocInput(this)"
+                                class="w-14 bg-white border border-[#d8d3c7] rounded-md px-1.5 py-1 text-center focus:outline-none focus:border-stone-800">
+                        </td>
+                        <td class="py-2 px-2 text-center font-bold outside-cell">${qty - def}</td>
+                    </tr>`;
+            }).join('');
+        }
+
+        function onAllocInput(input) {
+            const row = input.closest('tr');
+            const qty = parseInt(row.dataset.qty);
+            const max = Math.min(qty, parseInt(row.dataset.stock));
+            let v = parseInt(input.value);
+            if (isNaN(v) || v < 0) v = 0;
+            if (v > max) v = max;
+            if (String(v) !== input.value && input.value !== '') input.value = v;
+            row.querySelector('.outside-cell').textContent = qty - v;
+        }
+
+        function setAllocation(mode) {
+            document.querySelectorAll('#allocBody tr').forEach(row => {
+                const input = row.querySelector('input');
+                input.value = mode === 'outside' ? 0 : Math.min(parseInt(row.dataset.qty), parseInt(row.dataset.stock));
+                onAllocInput(input);
+            });
+        }
+
+        function openStatusChangeModal(orderId, orderStatus, payStatus, items, isBorrow) {
             document.getElementById('statusOrderId').value = orderId;
             document.getElementById('statusOrderSelect').value = orderStatus;
             document.getElementById('statusPaymentSelect').value = payStatus;
 
+            statusModalCtx = { prevStatus: orderStatus, items: items || [], isBorrow: !!isBorrow };
+            buildAllocationRows();
+            refreshAllocationUI();
+
             document.getElementById('statusChangeModal').classList.remove('hidden');
             document.getElementById('statusChangeModal').classList.add('flex');
         }
+
+        document.getElementById('statusOrderSelect').addEventListener('change', refreshAllocationUI);
 
         function closeStatusChangeModal() {
             document.getElementById('statusChangeModal').classList.add('hidden');

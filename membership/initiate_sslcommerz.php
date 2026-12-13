@@ -130,7 +130,6 @@ curl_setopt($handle, CURLOPT_SSL_VERIFYHOST, 2);
 $content = curl_exec($handle);
 $curl_error = curl_error($handle);
 $code = curl_getinfo($handle, CURLINFO_HTTP_CODE);
-curl_close($handle);
 
 if ($code == 200 && empty($curl_error)) {
     $sslcommerzResponse = json_decode($content, true);

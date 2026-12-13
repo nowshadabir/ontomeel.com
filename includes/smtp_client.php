@@ -107,7 +107,6 @@ function send_smtp_email($to, $subject, $message, $config, $is_html = false)
         $result = curl_exec($ch);
         $curl_err = curl_error($ch);
         $resp_code = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
-        curl_close($ch);
         fclose($temp_stream);
 
         if ($result && ($resp_code === 250 || $resp_code === 0)) {

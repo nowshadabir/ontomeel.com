@@ -46,7 +46,6 @@ curl_setopt($url, CURLOPT_RETURNTRANSFER, true);
 curl_setopt($url, CURLOPT_POSTFIELDS, $posttoken);
 curl_setopt($url, CURLOPT_FOLLOWLOCATION, 1);
 $resultdata = curl_exec($url);
-curl_close($url);
 
 $response = json_decode($resultdata, true);
 
