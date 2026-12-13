@@ -174,21 +174,18 @@ include __DIR__ . '/includes/header.php';
                         <span class="text-sm text-emerald-700"><?php echo $discount_pct; ?>% ছাড়</span>
                     <?php endif; ?>
                 </div>
-                <!-- Availability: online always; in-store only when stock exists -->
-                <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-3 text-sm">
-                    <span class="inline-flex items-center gap-1.5 text-emerald-700">
-                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>অনলাইনে অর্ডার করা যাবে
-                    </span>
-                    <?php if ((int)($book['stock_qty'] ?? 0) > 0): ?>
-                        <span class="inline-flex items-center gap-1.5 text-emerald-700">
-                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>দোকানে আছে
-                        </span>
-                    <?php endif; ?>
-                </div>
-                <?php if ($can_borrow): ?>
-                    <p class="text-sm text-stone-500 mt-1.5">মেম্বাররা লাইব্রেরি থেকে বইটি ধার নিতে পারবেন।</p>
-                <?php endif; ?>
-
+                <!-- Availability: online always available; in-store depends on stock -->
+                <?php $in_store = (int)($book['stock_qty'] ?? 0) > 0; ?>
+                <dl class="flex flex-wrap items-center gap-x-6 gap-y-1 mt-3 text-sm">
+                    <div class="flex items-center gap-1.5">
+                        <dt class="text-stone-500">Online:</dt>
+                        <dd class="font-semibold text-emerald-700">Available</dd>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <dt class="text-stone-500">In-store:</dt>
+                        <dd class="font-semibold <?php echo $in_store ? 'text-emerald-700' : 'text-rose-600'; ?>"><?php echo $in_store ? 'Available' : 'Not Available'; ?></dd>
+                    </div>
+                </dl>
                 <!-- Actions -->
                 <div class="flex flex-wrap gap-3 mt-5">
                     <button type="button" onclick="addToCart(<?php echo $cart_payload; ?>)"
