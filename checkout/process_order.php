@@ -34,12 +34,11 @@ $district = trim($_POST['district'] ?? '');
 $upazila = trim($_POST['upazila'] ?? '');
 $address = trim($_POST['address'] ?? '');
 $payment_method = $_POST['payment_method'] ?? 'cod';
-$checkout_type = $_POST['checkout_type'] ?? 'buy'; // 'buy' or 'borrow'
-$total_amount = (float) ($_POST['total_amount'] ?? 0);
+$checkout_type = ($_POST['checkout_type'] ?? 'buy') === 'borrow' ? 'borrow' : 'buy';
 $cart_raw = $_POST['cart'] ?? '[]';
 $cart = json_decode($cart_raw, true);
 
-if (empty($name) || empty($phone) || empty($email) || empty($address) || empty($division) || empty($district) || empty($upazila) || empty($cart)) {
+if (empty($name) || empty($phone) || empty($email) || empty($address) || empty($division) || empty($district) || empty($upazila) || empty($cart) || !is_array($cart)) {
     sendResponse(false, 'সব তথ্য প্রদান করা আবশ্যক (নাম, ফোন, ইমেইল, বিভাগ, জেলা, উপজেলা এবং সম্পূর্ণ ঠিকানা)।');
 }
 
@@ -117,35 +116,55 @@ switch ($payment_method) {
 try {
     $pdo->beginTransaction();
 
-    // 1. Pre-order availability check
+    // 1. Validate every cart item and resolve its price from the database.
+    // Prices sent by the browser are never trusted.
     // Website orders intentionally do NOT check or touch POS/admin stock.
+    $resolved = [];
     foreach ($cart as $item) {
-        $itemId = $item['id'];
+        $itemId = (string)($item['id'] ?? '');
+        $qty = isset($item['quantity']) ? max(1, (int)$item['quantity']) : 1;
         $isPreorder = (strpos($itemId, 'pre_') === 0);
 
         if ($isPreorder) {
-            $realPoId = substr($itemId, 4);
-            $poStmt = $pdo->prepare("SELECT status, title FROM pre_orders WHERE id = ?");
+            if ($checkout_type === 'borrow') {
+                $pdo->rollBack();
+                sendResponse(false, 'প্রি-অর্ডারের বই ধার নেওয়া যায় না।');
+            }
+            $realPoId = (int)substr($itemId, 4);
+            $poStmt = $pdo->prepare("SELECT status, title, price, discount_price FROM pre_orders WHERE id = ?");
             $poStmt->execute([$realPoId]);
             $po = $poStmt->fetch();
 
             if (!$po || $po['status'] !== 'Open') {
                 $pdo->rollBack();
                 $title = $po['title'] ?? 'বইটি';
-                sendResponse(false, "$title প্রি-অর্ডার এখন আর নেওয়া হচ্ছে না।");
+                sendResponse(false, "$title প্রি-অর্ডার এখন আর নেওয়া হচ্ছে না।");
             }
+            $price = ($po['discount_price'] > 0 && $po['discount_price'] < $po['price']) ? $po['discount_price'] : $po['price'];
+            $resolved[] = ['preorder_id' => $realPoId, 'qty' => $qty, 'price' => (float)$price];
         } else {
-            // Keep a light existence check only. Stock quantity is intentionally ignored.
             $itemType = ($item['item_type'] ?? 'Book') === 'Inventory' ? 'Inventory' : 'Book';
-            $existsStmt = $itemType === 'Inventory'
-                ? $pdo->prepare("SELECT id FROM inventory_items WHERE id = ? AND is_active = 1")
-                : $pdo->prepare("SELECT id FROM books WHERE id = ? AND is_active = 1");
-            $existsStmt->execute([$itemId]);
-
-            if (!$existsStmt->fetchColumn()) {
-                $pdo->rollBack();
-                sendResponse(false, 'প্রোডাক্টটি খুঁজে পাওয়া যায়নি অথবা আর উপলব্ধ নেই।');
+            if ($itemType === 'Inventory') {
+                if ($checkout_type === 'borrow') {
+                    $pdo->rollBack();
+                    sendResponse(false, 'এই প্রোডাক্টটি ধার নেওয়া যায় না।');
+                }
+                $pStmt = $pdo->prepare("SELECT id, sell_price AS price FROM inventory_items WHERE id = ? AND is_active = 1");
+            } else {
+                $pStmt = $pdo->prepare("SELECT id, title, is_borrowable, CASE WHEN discount_price > 0 AND discount_price < sell_price THEN discount_price ELSE sell_price END AS price FROM books WHERE id = ? AND is_active = 1");
             }
+            $pStmt->execute([(int)$itemId]);
+            $product = $pStmt->fetch();
+
+            if (!$product) {
+                $pdo->rollBack();
+                sendResponse(false, 'প্রোডাক্টটি খুঁজে পাওয়া যায়নি অথবা আর উপলব্ধ নেই।');
+            }
+            if ($checkout_type === 'borrow' && (int)$product['is_borrowable'] !== 1) {
+                $pdo->rollBack();
+                sendResponse(false, ($product['title'] ?? 'বইটি') . ' লাইব্রেরি থেকে ধার নেওয়া যায় না।');
+            }
+            $resolved[] = ['book_id' => (int)$product['id'], 'item_type' => $itemType, 'qty' => $qty, 'price' => (float)$product['price']];
         }
     }
 
@@ -180,9 +199,8 @@ try {
     // Calculate raw subtotal from cart
     $raw_subtotal = 0;
     if ($checkout_type === 'buy') {
-        foreach ($cart as $cItem) {
-            $qty = isset($cItem['quantity']) ? max(1, (int)$cItem['quantity']) : 1;
-            $raw_subtotal += ((float)($cItem['price'] ?? 0) * $qty);
+        foreach ($resolved as $r) {
+            $raw_subtotal += $r['price'] * $r['qty'];
         }
     }
 
@@ -203,7 +221,7 @@ try {
 
     $discount_amount = ($discount_percent > 0) ? round(($raw_subtotal * $discount_percent) / 100, 2) : 0;
     $subtotal = max(0, $raw_subtotal - $discount_amount);
-    $shipping_cost = ($checkout_type === 'borrow' || $total_amount <= 0) ? 0 : $selected_charge;
+    $shipping_cost = ($checkout_type === 'borrow' || $subtotal <= 0) ? 0 : $selected_charge;
     $total_amount = ($checkout_type === 'borrow') ? 0 : ($subtotal + $shipping_cost);
 
     $payment_status = ($checkout_type === 'borrow') ? 'Paid' : 'Pending';
@@ -213,8 +231,8 @@ try {
 
     // Determine order notes based on contents
     $hasPreorder = false;
-    foreach ($cart as $item) {
-        if (strpos($item['id'], 'pre_') === 0) {
+    foreach ($resolved as $r) {
+        if (isset($r['preorder_id'])) {
             $hasPreorder = true;
             break;
         }
@@ -249,29 +267,22 @@ try {
             ->execute([$shipping_addr, $user_id]);
     }
 
-    // 4. Items & Inventory
-    foreach ($cart as $item) {
-        $itemId = $item['id'];
-        $qty = isset($item['quantity']) ? max(1, (int)$item['quantity']) : 1;
-        $isPreorder = (strpos($itemId, 'pre_') === 0);
-        $unit_price = ($checkout_type === 'borrow') ? 0 : (float) ($item['price'] ?? 0);
-        $item_total = $unit_price * $qty;
+    // 4. Items (no stock deduction: website orders are separate from POS/admin inventory)
+    foreach ($resolved as $r) {
+        $unit_price = ($checkout_type === 'borrow') ? 0 : $r['price'];
+        $item_total = $unit_price * $r['qty'];
 
-        if ($isPreorder) {
-            $realPoId = substr($itemId, 4);
+        if (isset($r['preorder_id'])) {
             $pdo->prepare("INSERT INTO order_items (order_id, preorder_id, quantity, unit_price, total_price) VALUES (?, ?, ?, ?, ?)")
-                ->execute([$order_id, $realPoId, $qty, $unit_price, $item_total]);
+                ->execute([$order_id, $r['preorder_id'], $r['qty'], $unit_price, $item_total]);
         } else {
-            $itemType = ($item['item_type'] ?? 'Book') === 'Inventory' ? 'Inventory' : 'Book';
             $pdo->prepare("INSERT INTO order_items (order_id, book_id, quantity, unit_price, total_price, item_type) VALUES (?, ?, ?, ?, ?, ?)")
-                ->execute([$order_id, $itemId, $qty, $unit_price, $item_total, $itemType]);
+                ->execute([$order_id, $r['book_id'], $r['qty'], $unit_price, $item_total, $r['item_type']]);
 
-            // No stock deduction: website orders are separate from POS/admin inventory.
-
-            if ($checkout_type === 'borrow' && $itemType === 'Book') {
+            if ($checkout_type === 'borrow' && $r['item_type'] === 'Book') {
                 $due_date = date('Y-m-d', strtotime('+30 days'));
                 $pdo->prepare("INSERT INTO borrows (member_id, order_id, book_id, due_date, status) VALUES (?, ?, ?, ?, 'Processing')")
-                    ->execute([$user_id, $order_id, $itemId, $due_date]);
+                    ->execute([$user_id, $order_id, $r['book_id'], $due_date]);
             }
         }
     }
@@ -328,7 +339,7 @@ try {
         }
     }
 
-    sendResponse(true, 'অর্ডারটি সফলভাবে গ্রহণ করা হয়েছে।', ['order_id' => $invoice_no]);
+    sendResponse(true, 'অর্ডারটি সফলভাবে গ্রহণ করা হয়েছে।', ['order_id' => $invoice_no, 'total_amount' => $total_amount]);
 
 } catch (Exception $e) {
     if ($pdo->inTransaction())

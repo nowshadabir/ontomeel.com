@@ -6,8 +6,20 @@ $array = json_decode($strJsonFileContents, true);
 
 $id_token = $_SESSION['id_token'];
 
-$amount = $_GET['amount'] ?? '1';
-$invoice = $_GET['invoice'] ?? 'INV' . uniqid(); 
+// Amount always comes from the stored order, never from the browser.
+require_once '../includes/db_connect.php';
+$invoice = trim($_GET['invoice'] ?? '');
+$orderStmt = $pdo->prepare("SELECT total_amount, member_id, payment_status FROM orders WHERE invoice_no = ? LIMIT 1");
+$orderStmt->execute([$invoice]);
+$order = $orderStmt->fetch(PDO::FETCH_ASSOC);
+
+if (!$order || $order['payment_status'] === 'Paid' || (float)$order['total_amount'] <= 0
+    || (!empty($order['member_id']) && (int)$order['member_id'] !== (int)($_SESSION['user_id'] ?? 0))) {
+    http_response_code(400);
+    echo json_encode(['errorCode' => 'INVALID_ORDER', 'errorMessage' => 'Invalid order']);
+    exit;
+}
+$amount = number_format((float)$order['total_amount'], 2, '.', '');
 $callbackURL = 'http://' . $_SERVER['HTTP_HOST'] . (dirname($_SERVER['PHP_SELF']) == '/' ? '' : dirname($_SERVER['PHP_SELF'])) . '/callback.php';
 
 $post_token = array(
@@ -39,7 +51,6 @@ curl_close($url);
 $response = json_decode($resultdata, true);
 
 if (isset($response['paymentID'])) {
-    require_once '../includes/db_connect.php';
     $stmt = $pdo->prepare("UPDATE orders SET payment_id = ? WHERE invoice_no = ?");
     $stmt->execute([$response['paymentID'], $invoice]);
 }

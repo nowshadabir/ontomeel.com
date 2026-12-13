@@ -779,7 +779,8 @@ endif; ?>
                                             </p>
                                             <div class="flex items-center gap-4 mt-1">
                                                 <p class="text-xs font-bold text-brand-gold font-anek">
-                                                    ৳<?php echo number_format($item['total_price']); ?> (১টি)</p>
+                                                    <?php $qty = max(1, (int)$item['quantity']); $bn_qty = strtr((string)$qty, ['0'=>'০','1'=>'১','2'=>'২','3'=>'৩','4'=>'৪','5'=>'৫','6'=>'৬','7'=>'৭','8'=>'৮','9'=>'৯']); ?>
+                                                    <?php if ($qty > 1): ?>৳<?php echo number_format($item['unit_price']); ?> × <?php echo $bn_qty; ?>টি = <?php endif; ?>৳<?php echo number_format($item['total_price']); ?><?php if ($qty === 1): ?> (১টি)<?php endif; ?></p>
                                                 <?php if ($item['release_date']): ?>
                                                     <p
                                                         class="text-[9px] text-gray-500 font-bold bg-gray-50 px-2 py-0.5 rounded border border-gray-100 uppercase tracking-tighter">

@@ -656,12 +656,20 @@ function goToBorrowCheckout() {
 }
 
 function showToast(message) {
-    toastMsg.innerText = message;
-    toast.classList.remove('translate-y-20', 'opacity-0');
+    // Pages use either the footer toast (#toast-msg) or their own (#toast-message, e.g. checkout).
+    const toastEl = document.getElementById('toast');
+    const msgEl = document.getElementById('toast-msg') || document.getElementById('toast-message');
+    if (!toastEl || !msgEl) {
+        alert(message);
+        return;
+    }
+    msgEl.innerText = message;
+    toastEl.classList.remove('translate-y-20', 'opacity-0', 'invisible');
 
-    setTimeout(() => {
-        toast.classList.add('translate-y-20', 'opacity-0');
-    }, 3000);
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(() => {
+        toastEl.classList.add('translate-y-20', 'opacity-0');
+    }, 4000);
 }
 
 function borrowBook(bookData) {

@@ -41,6 +41,14 @@ if (isset($response['paymentID']) && ($response['transactionStatus'] == 'Complet
 
     $wasAlreadyPaid = ($orderData && $orderData['payment_status'] === 'Paid');
 
+    // Only mark as paid when bKash confirms the full order amount was received.
+    $paidAmount = round((float)($response['amount'] ?? 0), 2);
+    if (!$orderData || $paidAmount < round((float)$orderData['total_amount'], 2)) {
+        error_log("bKash amount mismatch for $invoice: paid $paidAmount, expected " . ($orderData['total_amount'] ?? 'N/A'));
+        echo json_encode(['errorCode' => 'AMOUNT_MISMATCH', 'errorMessage' => 'Paid amount does not match the order total']);
+        exit;
+    }
+
     $stmt = $pdo->prepare("UPDATE orders SET payment_status = 'Paid', trx_id = ?, payment_id = ? WHERE invoice_no = ?");
     $stmt->execute([$trxID, $paymentID, $invoice]);
 

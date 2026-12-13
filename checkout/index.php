@@ -55,7 +55,7 @@ if (isset($_SESSION['user_id'])) {
     }
 }
 
-$checkout_type = $_GET['type'] ?? 'buy'; // 'buy' or 'borrow'
+$checkout_type = ($_GET['type'] ?? 'buy') === 'borrow' ? 'borrow' : 'buy'; // whitelist: 'buy' or 'borrow'
 
 // Fetch Active Payment Methods
 $payments_stmt = $pdo->query("SELECT * FROM payment_methods WHERE is_active = 1 ORDER BY id ASC");
@@ -954,7 +954,7 @@ endif; ?>
                 if (data.success) {
                     if (selectedPayMethod === 'bkash') {
                         // Start bKash flow
-                        initiateBkash(data.order_id, finalAmount);
+                        initiateBkash(data.order_id, data.total_amount);
                         return;
                     } else if (selectedPayMethod === 'sslcommerz') {
                         // Clear Cart & Redirect to SSLCommerz initiation
