@@ -440,7 +440,6 @@ if (!function_exists('bn_num')) {
                     <?php foreach ($initial_books as $book):
                         $ptype = $book['product_type'] ?? 'Book';
                         $img = getBookImage($book['cover_image'], $ptype);
-                        $in_store = (int)($book['stock_qty'] ?? 0) > 0;
                         $canBorrow = ($book['is_borrowable'] == 1 && $ptype === 'Book');
                         $has_disc = ($book['discount_price'] > 0 && $book['discount_price'] < $book['sell_price']);
                         $effective_price = $has_disc ? (float)$book['discount_price'] : (float)$book['sell_price'];
@@ -464,58 +463,50 @@ if (!function_exists('bn_num')) {
                             'author' => (string)($book['author'] ?? '')
                         ], JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
                     ?>
-                    <article class="group bg-white rounded-xl border border-stone-200/70 overflow-hidden hover:shadow-md hover:border-brand-gold/60 transition-all duration-300 flex flex-col">
-                        <a href="<?php echo $book_url; ?>" class="relative aspect-[3/4] bg-[#f4f1ea] overflow-hidden block">
+                    <article class="group bg-white rounded-2xl border border-stone-200/70 p-2 sm:p-2.5 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:border-[#eadfcb] hover:shadow-[0_20px_40px_-20px_rgba(60,40,10,0.35)]">
+                        <a href="<?php echo $book_url; ?>" class="relative block aspect-[3/4] rounded-xl overflow-hidden bg-[#f4efe6] shadow-[0_6px_14px_-8px_rgba(0,0,0,0.3)]">
                             <img src="<?php echo $img; ?>" alt="<?php echo htmlspecialchars($book['title']); ?>"
                                 class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy">
-
+                            <?php if ($has_disc): ?>
+                                <span class="absolute top-2 left-2 bg-brand-900 text-brand-gold text-[10px] font-bold px-2 py-0.5 rounded-full shadow">-<?php echo round((($book['sell_price'] - $book['discount_price']) / $book['sell_price']) * 100); ?>%</span>
+                            <?php endif; ?>
                             <?php if ($canBorrow): ?>
-                                <span class="absolute top-2 right-2 bg-white/90 text-emerald-700 text-[9px] font-bold px-1.5 py-0.5 rounded-full border border-emerald-200">ধারযোগ্য</span>
+                                <span class="absolute top-2 right-2 bg-white/95 text-emerald-700 text-[9px] font-bold px-2 py-0.5 rounded-full shadow">ধারযোগ্য</span>
                             <?php endif; ?>
                         </a>
 
-                        <div class="p-2.5 sm:p-3 flex-1 flex flex-col">
-                            <span class="text-[9px] font-semibold uppercase tracking-wider text-stone-400 mb-0.5 truncate">
+                        <div class="pt-2.5 px-1 flex-1 flex flex-col">
+                            <span class="text-[10px] font-semibold tracking-wide text-[#a87c45] truncate">
                                 <?php echo htmlspecialchars($book['category_name'] ?? 'অন্যান্য'); ?>
                             </span>
-                            <div class="flex flex-wrap items-center gap-1 mt-1 mb-1.5">
-                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold border <?php echo $in_store ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-600 border-rose-200'; ?>"
-                                    title="দোকানে <?php echo $in_store ? 'আছে' : 'নেই'; ?>">
-                                    In-store <?php echo $in_store ? '✓' : '✗'; ?>
-                                </span>
-                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                    title="অনলাইনে সবসময় অর্ডার করা যাবে">
-                                    Online ✓
-                                </span>
-                            </div>
-                            <a href="<?php echo $book_url; ?>" class="block">
-                                <h3 class="font-serif text-[13px] font-bold text-brand-900 group-hover:text-brand-gold transition-colors line-clamp-1 leading-snug">
+                            <a href="<?php echo $book_url; ?>" class="block mt-0.5">
+                                <h3 class="font-serif text-[13px] sm:text-sm font-bold text-brand-900 group-hover:text-[#a87c45] transition-colors line-clamp-1 leading-snug">
                                     <?php echo htmlspecialchars($book['title']); ?>
                                 </h3>
                             </a>
                             <?php if (!empty($book['author'])): ?>
-                                <p class="text-[11px] text-stone-400 mt-0.5 line-clamp-1"><?php echo htmlspecialchars($book['author']); ?></p>
+                                <p class="text-[11px] text-stone-500 mt-0.5 line-clamp-1"><?php echo htmlspecialchars($book['author']); ?></p>
                             <?php endif; ?>
 
-                            <div class="mt-auto pt-2.5 flex items-center justify-between gap-1.5 border-t border-stone-100/80">
-                                <div class="flex items-baseline gap-1">
+                            <div class="mt-auto pt-2.5 flex items-center justify-between gap-1.5 border-t border-dashed border-stone-200 mt-2.5">
+                                <div class="flex items-baseline gap-1 min-w-0">
                                     <span class="text-sm font-bold text-brand-900">৳<?php echo (int)$effective_price; ?></span>
                                     <?php if ($has_disc): ?>
                                         <span class="text-[10px] text-stone-400 line-through">৳<?php echo (int)$book['sell_price']; ?></span>
                                     <?php endif; ?>
                                 </div>
 
-                                <div class="flex items-center gap-1">
-                                    <button type="button" onclick='addToCart(<?php echo $cartData; ?>)'
-                                        class="px-2.5 py-1 bg-brand-900 hover:bg-brand-gold text-white hover:text-brand-900 rounded-lg text-[11px] font-bold transition-colors">
-                                        + কার্ট
-                                    </button>
+                                <div class="flex items-center gap-1 shrink-0">
                                     <?php if ($canBorrow): ?>
                                         <button type="button" onclick='borrowBook(<?php echo $borrowData; ?>)' title="লাইব্রেরি থেকে ধার নিন"
-                                            class="px-2 py-1 bg-[#faf8f5] hover:bg-emerald-50 text-stone-600 hover:text-emerald-700 border border-stone-200 rounded-lg text-[10px] font-bold transition-colors">
+                                            class="px-2 py-1 bg-white hover:bg-emerald-50 text-stone-600 hover:text-emerald-700 border border-stone-200 hover:border-emerald-200 rounded-full text-[10px] font-bold transition-colors">
                                             ধার
                                         </button>
                                     <?php endif; ?>
+                                    <button type="button" onclick='addToCart(<?php echo $cartData; ?>)' title="কার্টে যোগ করুন"
+                                        class="px-2.5 py-1 bg-brand-900 hover:bg-brand-gold text-white hover:text-brand-900 rounded-full text-[11px] font-bold transition-colors">
+                                        + কার্ট
+                                    </button>
                                 </div>
                             </div>
                         </div>
@@ -784,7 +775,6 @@ if (!function_exists('bn_num')) {
             if (data.success && data.books && data.books.length > 0) {
                 autocompleteResults.innerHTML = data.books.map(book => {
                     const bookUrl = book.url || `../book-details.php?id=${book.id}`;
-                    const inStore = !!book.in_store;
                     return `
                         <a href="${bookUrl}" class="flex items-center gap-3.5 p-3 hover:bg-[#faf8f5] transition-colors group">
                             <img src="${escapeHtml(book.img)}" class="w-11 h-14 object-cover rounded-lg border border-stone-200 flex-shrink-0" alt="">
@@ -794,10 +784,6 @@ if (!function_exists('bn_num')) {
                                 <div class="flex items-center gap-2 mt-1">
                                     <span class="text-[10px] font-bold text-brand-gold bg-[#faf8f5] px-2 py-0.5 rounded">${escapeHtml(book.category)}</span>
                                     <span class="text-xs font-bold text-brand-900">৳${book.price}</span>
-                                </div>
-                                <div class="flex items-center gap-1.5 mt-1">
-                                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold ${inStore ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'}">In-store ${inStore ? '✓' : '✗'}</span>
-                                    <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-50 text-emerald-700">Online ✓</span>
                                 </div>
                             </div>
                         </a>`;
@@ -944,7 +930,8 @@ if (!function_exists('bn_num')) {
                 noResultsEl.classList.add('hidden');
                 grid.innerHTML = data.books.map(book => {
                     const canBorrow = parseInt(book.is_borrowable) === 1 && book.item_type !== 'Inventory';
-                    const inStore = !!book.in_store;
+                    const discountPct = book.has_discount && Number(book.original_price) > 0
+                        ? Math.round((Number(book.original_price) - Number(book.price)) / Number(book.original_price) * 100) : 0;
                     const bookUrl = book.url || `../book-details.php?id=${book.id}`;
                     const cartPayload = JSON.stringify({
                         id: Number(book.id),
@@ -964,35 +951,26 @@ if (!function_exists('bn_num')) {
                     }).replace(/'/g, '&#39;').replace(/"/g, '&quot;');
 
                     return `
-                    <article class="group bg-white rounded-xl border border-stone-200/70 overflow-hidden hover:shadow-md hover:border-brand-gold/60 transition-all duration-300 flex flex-col">
-                        <a href="${bookUrl}" class="relative aspect-[3/4] bg-[#f4f1ea] overflow-hidden block">
+                    <article class="group bg-white rounded-2xl border border-stone-200/70 p-2 sm:p-2.5 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:border-[#eadfcb] hover:shadow-[0_20px_40px_-20px_rgba(60,40,10,0.35)]">
+                        <a href="${bookUrl}" class="relative block aspect-[3/4] rounded-xl overflow-hidden bg-[#f4efe6] shadow-[0_6px_14px_-8px_rgba(0,0,0,0.3)]">
                             <img src="${escapeHtml(book.img)}" alt="${escapeHtml(book.title)}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy">
-                            ${canBorrow ? '<span class="absolute top-2 right-2 bg-white/90 text-emerald-700 text-[9px] font-bold px-1.5 py-0.5 rounded-full border border-emerald-200">ধারযোগ্য</span>' : ''}
+                            ${discountPct > 0 ? `<span class="absolute top-2 left-2 bg-brand-900 text-brand-gold text-[10px] font-bold px-2 py-0.5 rounded-full shadow">-${discountPct}%</span>` : ''}
+                            ${canBorrow ? '<span class="absolute top-2 right-2 bg-white/95 text-emerald-700 text-[9px] font-bold px-2 py-0.5 rounded-full shadow">ধারযোগ্য</span>' : ''}
                         </a>
-                        <div class="p-2.5 sm:p-3 flex-1 flex flex-col">
-                            <span class="text-[9px] font-semibold uppercase tracking-wider text-stone-400 mb-0.5 truncate">${escapeHtml(book.category)}</span>
-                            <div class="flex flex-wrap items-center gap-1 mt-1 mb-1.5">
-                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold border ${inStore ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-600 border-rose-200'}"
-                                    title="দোকানে ${inStore ? 'আছে' : 'নেই'}">
-                                    In-store ${inStore ? '✓' : '✗'}
-                                </span>
-                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                    title="অনলাইনে সবসময় অর্ডার করা যাবে">
-                                    Online ✓
-                                </span>
-                            </div>
-                            <a href="${bookUrl}" class="block">
-                                <h3 class="font-serif text-[13px] font-bold text-brand-900 group-hover:text-brand-gold transition-colors line-clamp-1 leading-snug">${escapeHtml(book.title)}</h3>
+                        <div class="pt-2.5 px-1 flex-1 flex flex-col">
+                            <span class="text-[10px] font-semibold tracking-wide text-[#a87c45] truncate">${escapeHtml(book.category)}</span>
+                            <a href="${bookUrl}" class="block mt-0.5">
+                                <h3 class="font-serif text-[13px] sm:text-sm font-bold text-brand-900 group-hover:text-[#a87c45] transition-colors line-clamp-1 leading-snug">${escapeHtml(book.title)}</h3>
                             </a>
-                            ${book.author ? `<p class="text-[11px] text-stone-400 mt-0.5 line-clamp-1">${escapeHtml(book.author)}</p>` : ''}
-                            <div class="mt-auto pt-2.5 flex items-center justify-between gap-1.5 border-t border-stone-100/80">
-                                <div class="flex items-baseline gap-1">
+                            ${book.author ? `<p class="text-[11px] text-stone-500 mt-0.5 line-clamp-1">${escapeHtml(book.author)}</p>` : ''}
+                            <div class="mt-auto pt-2.5 flex items-center justify-between gap-1.5 border-t border-dashed border-stone-200 mt-2.5">
+                                <div class="flex items-baseline gap-1 min-w-0">
                                     <span class="text-sm font-bold text-brand-900">৳${parseInt(book.price)}</span>
                                     ${book.has_discount ? `<span class="text-[10px] text-stone-400 line-through">৳${parseInt(book.original_price)}</span>` : ''}
                                 </div>
-                                <div class="flex items-center gap-1">
-                                    <button type="button" onclick='addToCart(${cartPayload})' class="px-2.5 py-1 bg-brand-900 hover:bg-brand-gold text-white hover:text-brand-900 rounded-lg text-[11px] font-bold transition-colors">+ কার্ট</button>
-                                    ${canBorrow ? `<button type="button" onclick='borrowBook(${borrowPayload})' class="px-2 py-1 bg-[#faf8f5] hover:bg-emerald-50 text-stone-600 hover:text-emerald-700 border border-stone-200 rounded-lg text-[10px] font-bold transition-colors">ধার</button>` : ''}
+                                <div class="flex items-center gap-1 shrink-0">
+                                    ${canBorrow ? `<button type="button" onclick='borrowBook(${borrowPayload})' title="লাইব্রেরি থেকে ধার নিন" class="px-2 py-1 bg-white hover:bg-emerald-50 text-stone-600 hover:text-emerald-700 border border-stone-200 hover:border-emerald-200 rounded-full text-[10px] font-bold transition-colors">ধার</button>` : ''}
+                                    <button type="button" onclick='addToCart(${cartPayload})' title="কার্টে যোগ করুন" class="px-2.5 py-1 bg-brand-900 hover:bg-brand-gold text-white hover:text-brand-900 rounded-full text-[11px] font-bold transition-colors">+ কার্ট</button>
                                 </div>
                             </div>
                         </div>
