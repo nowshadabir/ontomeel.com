@@ -69,14 +69,14 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
                         <span>CSV ইম্পোর্ট</span>
                     </button>
                     <button onclick="openAddInventoryItemModal()"
-                        class="px-4 py-2 bg-[#b78a3d] hover:bg-[#a1752f] text-white font-semibold rounded-lg text-xs transition-all flex items-center gap-1.5 shadow-sm">
+                        class="hidden px-4 py-2 bg-[#b78a3d] hover:bg-[#a1752f] text-white font-semibold rounded-lg text-xs transition-all flex items-center gap-1.5 shadow-sm">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
                         </svg>
                         <span>নতুন প্রোডাক্ট যোগ করুন</span>
                     </button>
                     <button onclick="openAddBookModal()"
-                        class="px-4 py-2 bg-stone-900 hover:bg-stone-800 text-white font-semibold rounded-lg text-xs transition-all flex items-center gap-1.5 shadow-sm">
+                        class="hidden px-4 py-2 bg-stone-900 hover:bg-stone-800 text-white font-semibold rounded-lg text-xs transition-all flex items-center gap-1.5 shadow-sm">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
                         </svg>

@@ -54,8 +54,12 @@ foreach ($admin_orders as $ord) {
     }
 }
 
-// Pre-fetch all order items
-$all_order_items_stmt = $pdo->query("SELECT oi.*, 
+// Pre-fetch items for website orders only
+$website_order_ids = array_map('intval', array_column($admin_orders, 'id'));
+$all_order_items = [];
+if ($website_order_ids) {
+    $item_placeholders = implode(',', array_fill(0, count($website_order_ids), '?'));
+    $all_order_items_stmt = $pdo->prepare("SELECT oi.*,
                                       COALESCE(oi.unit_price, 0) as price,
                                       COALESCE(b.title, ii.item_name, po.title, 'Item') as title, 
                                       COALESCE(b.cover_image, ii.cover_image, po.cover_image) as cover_image,
@@ -63,8 +67,11 @@ $all_order_items_stmt = $pdo->query("SELECT oi.*,
                                FROM order_items oi 
                                LEFT JOIN books b ON COALESCE(oi.item_type, 'Book') = 'Book' AND oi.book_id = b.id
                                LEFT JOIN inventory_items ii ON oi.item_type = 'Inventory' AND oi.book_id = ii.id
-                               LEFT JOIN pre_orders po ON oi.preorder_id = po.id");
-$all_order_items = $all_order_items_stmt->fetchAll(PDO::FETCH_ASSOC);
+                               LEFT JOIN pre_orders po ON oi.preorder_id = po.id
+                               WHERE oi.order_id IN ($item_placeholders)");
+    $all_order_items_stmt->execute($website_order_ids);
+    $all_order_items = $all_order_items_stmt->fetchAll(PDO::FETCH_ASSOC);
+}
 
 $order_items_by_order = [];
 foreach ($all_order_items as $item) {
@@ -112,11 +119,22 @@ function getOrderItems($order_id, $order_items_by_order) {
                 </div>
             </div>
 
+            <div class="flex items-center gap-2 border-b border-[#e7e3da] pb-3">
+                <button type="button" id="website-orders-tab" onclick="switchOrderTab('website')" aria-pressed="true"
+                    class="px-4 py-2 rounded-lg text-xs font-semibold bg-stone-900 text-white transition-all">
+                    ওয়েবসাইট অর্ডার
+                </button>
+                <button type="button" id="pos-orders-tab" onclick="switchOrderTab('pos')" aria-pressed="false"
+                    class="px-4 py-2 rounded-lg text-xs font-semibold bg-[#f4f1ea] text-stone-700 hover:bg-[#eae5db] border border-[#d8d3c7] transition-all">
+                    POS অর্ডার <span id="pos-order-count"></span>
+                </button>
+            </div>
+
             <!-- Toast Container -->
             <div id="toastContainer" class="fixed top-6 right-6 z-50 space-y-2"></div>
 
             <!-- Order Summary Metric Cards -->
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div id="orderMetrics" class="grid grid-cols-2 lg:grid-cols-4 gap-4">
                 <!-- Total Orders -->
                 <div class="bg-white border border-[#e7e3da] p-5 rounded-xl shadow-xs">
                     <div class="flex items-center justify-between">
@@ -180,7 +198,7 @@ function getOrderItems($order_id, $order_items_by_order) {
                 <div class="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-[#f0ece3]">
                     <div class="flex items-center gap-1.5 overflow-x-auto py-1 max-w-full">
                         <button onclick="setOrderStatusFilter('all', this)" class="order-status-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold font-mono transition-all bg-stone-900 text-white shadow-xs" data-status="all">
-                            সব অর্ডার (<?php echo bn_num(count($admin_orders)); ?>)
+                            সব অর্ডার (<span id="all-orders-count"><?php echo bn_num(count($admin_orders)); ?></span>)
                         </button>
                         <button onclick="setOrderStatusFilter('Processing', this)" class="order-status-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold font-mono transition-all bg-[#f4f1ea] text-stone-600 hover:text-stone-900 hover:bg-[#eae5db] border border-[#d8d3c7]" data-status="Processing">
                             প্রসেসিং
@@ -248,7 +266,7 @@ function getOrderItems($order_id, $order_items_by_order) {
             </div>
 
             <!-- Orders Table Card -->
-            <div class="bg-white border border-[#e7e3da] rounded-xl overflow-hidden shadow-sm">
+            <div id="websiteOrdersPanel" class="bg-white border border-[#e7e3da] rounded-xl overflow-hidden shadow-sm">
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-xs border-collapse">
                         <thead class="bg-[#f4f1ea] text-stone-700 uppercase font-mono text-[11px] tracking-wider border-b border-[#e7e3da]">
@@ -420,6 +438,26 @@ function getOrderItems($order_id, $order_items_by_order) {
                                 </tr>
                                 <?php endforeach; ?>
                             <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="posOrdersPanel" class="hidden bg-white border border-[#e7e3da] rounded-xl overflow-hidden shadow-sm">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs border-collapse">
+                        <thead class="bg-[#f4f1ea] text-stone-700 uppercase font-mono text-[11px] tracking-wider border-b border-[#e7e3da]">
+                            <tr>
+                                <th class="py-3.5 px-5 font-bold">অর্ডার তথ্য</th>
+                                <th class="py-3.5 px-5 font-bold">গ্রাহক</th>
+                                <th class="py-3.5 px-5 font-bold">পেমেন্ট</th>
+                                <th class="py-3.5 px-5 font-bold">অর্ডার স্ট্যাটাস</th>
+                                <th class="py-3.5 px-5 font-bold">মোট মূল্য</th>
+                                <th class="py-3.5 px-5 font-bold text-right">পদক্ষেপ</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-[#e7e3da] text-stone-800 font-sans" id="posOrdersTableBody">
+                            <tr><td colspan="6" class="py-16 text-center text-stone-500 font-mono">POS অর্ডার দেখতে ট্যাবে ক্লিক করুন।</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -606,6 +644,10 @@ function getOrderItems($order_id, $order_items_by_order) {
 
     <script>
         let currentStatusFilter = 'all';
+        let activeOrderTab = 'website';
+        let posOrdersLoaded = false;
+        let posOrdersLoading = false;
+        let posOrdersById = {};
         let activeOrderData = null;
         let activeOrderItems = [];
 
@@ -644,7 +686,8 @@ function getOrderItems($order_id, $order_items_by_order) {
             const gateway = (document.getElementById('orderGatewayFilter')?.value || 'all').toLowerCase();
             const payStatus = (document.getElementById('orderPayStatusFilter')?.value || 'all').toLowerCase();
 
-            const rows = document.querySelectorAll('.order-row');
+            const tbodyId = activeOrderTab === 'pos' ? '#posOrdersTableBody' : '#ordersTableBody';
+            const rows = document.querySelectorAll(`${tbodyId} .order-row`);
             let visibleCount = 0;
 
             rows.forEach(row => {
@@ -668,6 +711,86 @@ function getOrderItems($order_id, $order_items_by_order) {
 
             const countEl = document.getElementById('orders-visible-count');
             if (countEl) countEl.textContent = visibleCount;
+            const totalCountEl = document.getElementById('all-orders-count');
+            if (totalCountEl) totalCountEl.textContent = formatBanglaNumber(rows.length);
+        }
+
+        function formatBanglaNumber(value) {
+            return Number(value || 0).toLocaleString('bn-BD');
+        }
+
+        function switchOrderTab(tab) {
+            activeOrderTab = tab === 'pos' ? 'pos' : 'website';
+            const isPos = activeOrderTab === 'pos';
+            const activeClass = 'px-4 py-2 rounded-lg text-xs font-semibold bg-stone-900 text-white transition-all';
+            const inactiveClass = 'px-4 py-2 rounded-lg text-xs font-semibold bg-[#f4f1ea] text-stone-700 hover:bg-[#eae5db] border border-[#d8d3c7] transition-all';
+
+            document.getElementById('website-orders-tab').className = isPos ? inactiveClass : activeClass;
+            document.getElementById('website-orders-tab').setAttribute('aria-pressed', String(!isPos));
+            document.getElementById('pos-orders-tab').className = isPos ? activeClass : inactiveClass;
+            document.getElementById('pos-orders-tab').setAttribute('aria-pressed', String(isPos));
+            document.getElementById('orderMetrics').classList.toggle('hidden', isPos);
+            document.getElementById('websiteOrdersPanel').classList.toggle('hidden', isPos);
+            document.getElementById('posOrdersPanel').classList.toggle('hidden', !isPos);
+
+            if (isPos) loadPosOrders();
+            filterOrders();
+        }
+
+        async function loadPosOrders() {
+            if (posOrdersLoading || posOrdersLoaded) return;
+            posOrdersLoading = true;
+            const tbody = document.getElementById('posOrdersTableBody');
+            tbody.innerHTML = '<tr><td colspan="6" class="py-16 text-center text-stone-500 font-mono">POS অর্ডার লোড হচ্ছে...</td></tr>';
+
+            try {
+                const response = await fetch('/admin/dashboard/fetch_pos_orders.php');
+                const data = await response.json();
+                if (!response.ok || !data.success) throw new Error(data.message || 'POS অর্ডার লোড করা যায়নি।');
+
+                posOrdersById = Object.fromEntries(data.orders.map(order => [String(order.id), order]));
+                tbody.innerHTML = data.orders.length
+                    ? data.orders.map(renderPosOrderRow).join('')
+                    : '<tr><td colspan="6" class="py-16 text-center text-stone-500 font-mono">কোনো POS অর্ডার পাওয়া যায়নি।</td></tr>';
+                document.getElementById('pos-order-count').textContent = `(${formatBanglaNumber(data.orders.length)})`;
+                posOrdersLoaded = true;
+            } catch (error) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-12 text-center text-rose-600">${escHtml(error.message)} <button type="button" onclick="loadPosOrders()" class="ml-2 underline">আবার চেষ্টা</button></td></tr>`;
+            } finally {
+                posOrdersLoading = false;
+                filterOrders();
+            }
+        }
+
+        function renderPosOrderRow(order) {
+            const orderId = Number(order.id);
+            const items = order.items || [];
+            const itemsList = items.map(item => `${item.title || 'Item'}${Number(item.quantity) > 1 ? ` ×${Number(item.quantity)}` : ''}`).join(', ');
+            const itemCount = items.reduce((total, item) => total + Math.max(1, Number(item.quantity) || 1), 0);
+            const status = order.order_status || '';
+            const paymentStatus = order.payment_status || '';
+            const paymentMethod = order.payment_method || 'COD';
+            const searchTokens = [order.order_code, order.customer_name, order.customer_phone, order.trx_id, paymentMethod, itemsList].join(' ').toLowerCase();
+            const paymentColor = paymentStatus === 'Paid' ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : (paymentStatus === 'Failed' ? 'text-rose-700 bg-rose-50 border-rose-200' : 'text-amber-700 bg-amber-50 border-amber-200');
+
+            return `<tr class="order-row hover:bg-[#faf8f5] transition-colors" data-search="${escHtml(searchTokens)}" data-status="${escHtml(status)}" data-gateway="${escHtml(paymentMethod.toLowerCase())}" data-paystatus="${escHtml(paymentStatus.toLowerCase())}">
+                <td class="py-4 px-5"><div class="font-mono font-bold text-stone-900 text-sm">#${escHtml(order.order_code)}</div><div class="text-[11px] font-mono text-stone-500 mt-0.5">${escHtml(order.order_date)}</div><div class="text-[11px] text-stone-500 mt-1 truncate max-w-[200px]" title="${escHtml(itemsList)}">${formatBanglaNumber(itemCount)}টি আইটেম: ${escHtml(itemsList)}</div></td>
+                <td class="py-4 px-5"><div class="font-bold text-stone-900 text-sm">${escHtml(order.customer_name || 'গ্রাহক')}</div><div class="text-xs font-mono text-stone-500 mt-0.5">${escHtml(order.customer_phone || '-')}</div>${order.staff_name ? `<div class="text-[10px] text-stone-500 mt-1">কর্মী: ${escHtml(order.staff_name)}</div>` : ''}</td>
+                <td class="py-4 px-5"><div class="text-[10px] font-mono font-bold uppercase">${escHtml(paymentMethod)}</div><span class="inline-flex mt-1 px-2 py-0.5 rounded border text-[11px] font-mono font-semibold ${paymentColor}">${escHtml(paymentStatus || 'Pending')}</span>${order.trx_id ? `<div class="text-[10px] font-mono text-stone-500 mt-1">Trx: ${escHtml(order.trx_id)}</div>` : ''}</td>
+                <td class="py-4 px-5"><span class="inline-flex px-2.5 py-1 rounded-full text-xs font-mono font-medium bg-[#f4f1ea] text-stone-800 border border-[#ded8cc]">${escHtml(status)}</span></td>
+                <td class="py-4 px-5 font-mono text-sm font-bold text-stone-900">৳${formatBanglaNumber(order.total_amount)}</td>
+                <td class="py-4 px-5 text-right"><div class="flex items-center justify-end gap-1.5"><button type="button" onclick="viewPosOrder(${orderId})" class="px-2.5 py-1.5 bg-[#f4f1ea] hover:bg-[#eae5db] text-stone-800 border border-[#d8d3c7] rounded-lg text-xs font-semibold">ভিউ</button><button type="button" onclick="updatePosOrder(${orderId})" class="px-2.5 py-1.5 bg-stone-900 hover:bg-stone-800 text-white rounded-lg text-xs font-semibold">আপডেট</button></div></td>
+            </tr>`;
+        }
+
+        function viewPosOrder(orderId) {
+            const order = posOrdersById[String(orderId)];
+            if (order) viewOrderModal(order, order.items || []);
+        }
+
+        function updatePosOrder(orderId) {
+            const order = posOrdersById[String(orderId)];
+            if (order) openStatusChangeModal(order.id, order.order_status, order.payment_status, order.items || [], false);
         }
 
         function viewOrderModal(order, items) {
