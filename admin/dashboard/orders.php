@@ -461,6 +461,15 @@ function getOrderItems($order_id, $order_items_by_order) {
                         </tbody>
                     </table>
                 </div>
+                <div id="posOrdersPagination" class="hidden p-4 bg-[#faf8f5] border-t border-[#e7e3da] text-xs font-mono">
+                    <div class="flex items-center justify-between gap-4">
+                        <span id="posOrdersPageInfo" class="text-stone-500"></span>
+                        <div class="flex items-center gap-2">
+                            <button type="button" id="posOrdersPrev" onclick="loadPosOrders(posCurrentPage - 1)" class="px-3 py-1.5 bg-white border border-[#d8d3c7] rounded-lg disabled:opacity-40 disabled:cursor-not-allowed">আগের</button>
+                            <button type="button" id="posOrdersNext" onclick="loadPosOrders(posCurrentPage + 1)" class="px-3 py-1.5 bg-white border border-[#d8d3c7] rounded-lg disabled:opacity-40 disabled:cursor-not-allowed">পরের</button>
+                        </div>
+                    </div>
+                </div>
             </div>
         </main>
     </div>
@@ -647,6 +656,9 @@ function getOrderItems($order_id, $order_items_by_order) {
         let activeOrderTab = 'website';
         let posOrdersLoaded = false;
         let posOrdersLoading = false;
+        let posCurrentPage = 1;
+        let posTotalPages = 1;
+        let posTotalCount = 0;
         let posOrdersById = {};
         let activeOrderData = null;
         let activeOrderItems = [];
@@ -712,7 +724,9 @@ function getOrderItems($order_id, $order_items_by_order) {
             const countEl = document.getElementById('orders-visible-count');
             if (countEl) countEl.textContent = visibleCount;
             const totalCountEl = document.getElementById('all-orders-count');
-            if (totalCountEl) totalCountEl.textContent = formatBanglaNumber(rows.length);
+            if (totalCountEl) {
+                totalCountEl.textContent = formatBanglaNumber(activeOrderTab === 'pos' ? posTotalCount : rows.length);
+            }
         }
 
         function formatBanglaNumber(value) {
@@ -737,25 +751,33 @@ function getOrderItems($order_id, $order_items_by_order) {
             filterOrders();
         }
 
-        async function loadPosOrders() {
-            if (posOrdersLoading || posOrdersLoaded) return;
+        async function loadPosOrders(page = 1) {
+            if (posOrdersLoading || (posOrdersLoaded && page === posCurrentPage)) return;
             posOrdersLoading = true;
             const tbody = document.getElementById('posOrdersTableBody');
+            document.getElementById('posOrdersPagination').classList.add('hidden');
             tbody.innerHTML = '<tr><td colspan="6" class="py-16 text-center text-stone-500 font-mono">POS অর্ডার লোড হচ্ছে...</td></tr>';
 
             try {
-                const response = await fetch('/admin/dashboard/fetch_pos_orders.php');
+                const response = await fetch(`/admin/dashboard/fetch_pos_orders.php?page=${page}`);
                 const data = await response.json();
                 if (!response.ok || !data.success) throw new Error(data.message || 'POS অর্ডার লোড করা যায়নি।');
 
                 posOrdersById = Object.fromEntries(data.orders.map(order => [String(order.id), order]));
+                posCurrentPage = data.page;
+                posTotalPages = data.total_pages;
+                posTotalCount = data.total_count;
                 tbody.innerHTML = data.orders.length
                     ? data.orders.map(renderPosOrderRow).join('')
                     : '<tr><td colspan="6" class="py-16 text-center text-stone-500 font-mono">কোনো POS অর্ডার পাওয়া যায়নি।</td></tr>';
-                document.getElementById('pos-order-count').textContent = `(${formatBanglaNumber(data.orders.length)})`;
+                document.getElementById('pos-order-count').textContent = `(${formatBanglaNumber(posTotalCount)})`;
+                document.getElementById('posOrdersPageInfo').textContent = `পৃষ্ঠা ${formatBanglaNumber(posCurrentPage)} / ${formatBanglaNumber(posTotalPages)} · মোট ${formatBanglaNumber(posTotalCount)}টি`;
+                document.getElementById('posOrdersPrev').disabled = posCurrentPage <= 1;
+                document.getElementById('posOrdersNext').disabled = posCurrentPage >= posTotalPages;
+                document.getElementById('posOrdersPagination').classList.toggle('hidden', posTotalPages <= 1);
                 posOrdersLoaded = true;
             } catch (error) {
-                tbody.innerHTML = `<tr><td colspan="6" class="py-12 text-center text-rose-600">${escHtml(error.message)} <button type="button" onclick="loadPosOrders()" class="ml-2 underline">আবার চেষ্টা</button></td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="6" class="py-12 text-center text-rose-600">${escHtml(error.message)} <button type="button" onclick="loadPosOrders(${page})" class="ml-2 underline">আবার চেষ্টা</button></td></tr>`;
             } finally {
                 posOrdersLoading = false;
                 filterOrders();
@@ -980,7 +1002,7 @@ function getOrderItems($order_id, $order_items_by_order) {
 
         function printOrderInvoice() {
             if (!activeOrderData) return;
-            window.open('print_invoice.php?order_id=' + activeOrderData.id, '_blank');
+            window.open('/admin/print_invoice.php?order_id=' + encodeURIComponent(activeOrderData.id), '_blank');
         }
     </script>
 </body>

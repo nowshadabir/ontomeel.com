@@ -14,6 +14,21 @@ if (!isset($_SESSION['admin_id'])) {
 }
 
 try {
+    $per_page = 25;
+    $page = max(1, (int)($_GET['page'] ?? 1));
+    $where_sql = "(o.invoice_no LIKE 'OTM-%'
+                  OR (o.staff_name IS NOT NULL AND o.staff_name <> '')
+                  OR o.staff_id IS NOT NULL)
+                 AND (o.invoice_no IS NULL OR o.invoice_no NOT LIKE 'PRE-%')
+                 AND (o.notes IS NULL OR o.notes NOT LIKE '%Pre-order%')
+                 AND o.id NOT IN (SELECT DISTINCT order_id FROM order_items WHERE preorder_id IS NOT NULL)";
+
+    $count_stmt = $pdo->query("SELECT COUNT(*) FROM orders o WHERE $where_sql");
+    $total_count = (int)$count_stmt->fetchColumn();
+    $total_pages = max(1, (int)ceil($total_count / $per_page));
+    $page = min($page, $total_pages);
+    $offset = ($page - 1) * $per_page;
+
     $orders_stmt = $pdo->query("SELECT o.*,
                                        COALESCE(o.invoice_no, CONCAT('ORD-', o.id)) as order_code,
                                        COALESCE(m.full_name, o.guest_name, 'গ্রাহক') as customer_name,
@@ -23,13 +38,9 @@ try {
                                        m.membership_id
                                 FROM orders o
                                 LEFT JOIN members m ON o.member_id = m.id
-                                WHERE (o.invoice_no LIKE 'OTM-%'
-                                       OR (o.staff_name IS NOT NULL AND o.staff_name <> '')
-                                       OR o.staff_id IS NOT NULL)
-                                  AND (o.invoice_no IS NULL OR o.invoice_no NOT LIKE 'PRE-%')
-                                  AND (o.notes IS NULL OR o.notes NOT LIKE '%Pre-order%')
-                                  AND o.id NOT IN (SELECT DISTINCT order_id FROM order_items WHERE preorder_id IS NOT NULL)
-                                ORDER BY o.order_date DESC");
+                                    WHERE $where_sql
+                                    ORDER BY o.order_date DESC
+                                    LIMIT $per_page OFFSET $offset");
     $orders = $orders_stmt->fetchAll(PDO::FETCH_ASSOC);
 
     if ($orders) {
@@ -57,7 +68,14 @@ try {
         unset($order);
     }
 
-    echo json_encode(['success' => true, 'orders' => $orders], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    echo json_encode([
+        'success' => true,
+        'orders' => $orders,
+        'page' => $page,
+        'per_page' => $per_page,
+        'total_count' => $total_count,
+        'total_pages' => $total_pages,
+    ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
 } catch (Throwable $e) {
     http_response_code(500);
     echo json_encode(['success' => false, 'message' => 'POS অর্ডার লোড করা যায়নি।'], JSON_UNESCAPED_UNICODE);
