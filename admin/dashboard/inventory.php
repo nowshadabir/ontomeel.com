@@ -10,6 +10,11 @@ $page_title = 'বই ও প্রোডাক্ট ইনভেন্টর�
 
 // Hierarchical categories for filter & dropdowns
 $categories = getFlatCategoryTreeOptions($pdo, false);
+// Book form lists only "Books" + its sub-categories; product form lists the rest (same rule as POS)
+require_once __DIR__ . '/../../includes/product_core.php';
+pc_ensure_supplier_schema($pdo);
+$book_categories = array_values(array_filter(pc_categories($pdo), function ($c) { return $c['is_book']; }));
+$item_categories = array_values(array_filter(pc_categories($pdo), function ($c) { return !$c['is_book']; }));
 $total_inventory_items = (int)$pdo->query("SELECT COUNT(*) FROM inventory_items WHERE is_active = 1")->fetchColumn();
 
 // Inventory Filter Logic - Use prepared statement
@@ -263,7 +268,7 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
 
                 <!-- Pagination Footer -->
                 <div id="inventory-pagination" class="p-4 bg-[#faf8f5] border-t border-[#e7e3da] flex items-center justify-between text-xs font-mono">
-                    <span class="text-stone-500">দেখানো হচ্ছে ১-<?php echo min(100, $total_inventory_books); ?> (মোট <?php echo bn_num($total_inventory_books); ?>টি)</span>
+                    <span class="text-stone-500">দেখানো হচ্ছে 1-<?php echo min(100, $total_inventory_books); ?> (মোট <?php echo bn_num($total_inventory_books); ?>টি)</span>
                     <div class="flex gap-2">
                         <button type="button" disabled class="px-3 py-1.5 bg-[#f4f1ea] border border-[#d8d3c7] rounded-lg text-xs font-mono text-stone-400 opacity-40 cursor-not-allowed">পূর্ববর্তী</button>
                         <button type="button" onclick="loadInventory(2)" <?php echo $total_inventory_books <= 100 ? 'disabled' : ''; ?> class="px-3 py-1.5 bg-stone-900 text-white font-semibold rounded-lg text-xs font-mono hover:bg-stone-800 transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-xs">পরবর্তী</button>
@@ -323,7 +328,7 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
                                 <select name="category_id" id="modal-category-select" required onchange="checkNewCategory(this)"
                                     class="w-full bg-white border border-[#d8d3c7] rounded-lg px-3 py-2 text-stone-900 focus:outline-none focus:border-stone-800">
                                     <option value="">নির্বাচন করুন</option>
-                                    <?php foreach ($categories as $cat): ?>
+                                    <?php foreach ($book_categories as $cat): ?>
                                         <option value="<?php echo $cat['id']; ?>"><?php echo str_repeat('── ', (int)($cat['depth'] ?? 0)) . htmlspecialchars($cat['name']); ?></option>
                                     <?php endforeach; ?>
                                     <option value="new">+ নতুন ক্যাটাগরি তৈরি করুন</option>
@@ -527,12 +532,13 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
                         </div>
                         <div>
                             <label class="block text-stone-600 mb-1.5 font-mono font-semibold">সাপ্লায়ারের নাম</label>
-                            <input type="text" name="supplier_name" placeholder="সাপ্লায়ার বা ভেন্ডর"
+                            <input type="hidden" name="supplier_id" id="book_supplier_id" value="">
+                            <input type="text" name="supplier_name" id="book_supplier_name" placeholder="সাপ্লায়ার খুঁজুন…"
                                 class="w-full bg-white border border-[#d8d3c7] rounded-lg px-3 py-2 text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-stone-800">
                         </div>
                         <div>
                             <label class="block text-stone-600 mb-1.5 font-mono font-semibold">সাপ্লায়ারের যোগাযোগ</label>
-                            <input type="text" name="supplier_contact" placeholder="ফোন বা ঠিকানা"
+                            <input type="text" name="supplier_contact" id="book_supplier_contact" placeholder="ফোন বা ঠিকানা"
                                 class="w-full bg-white border border-[#d8d3c7] rounded-lg px-3 py-2 text-stone-900 placeholder:text-stone-400 focus:outline-none focus:border-stone-800">
                         </div>
                     </div>
@@ -615,7 +621,7 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
             <div class="p-6 border-b border-[#e7e3da] flex justify-between items-center bg-[#faf8f5]">
                 <div>
                     <h3 class="text-base font-bold text-stone-900">CSV বাল্ক ইম্পোর্ট</h3>
-                    <p class="text-xs text-stone-500 mt-0.5">একসাথে একাধিক বই ইনভেন্টরিতে আপলোড করুন।</p>
+                    <p class="text-xs text-stone-500 mt-0.5">একসাথে একাধিক বই বা অন্যান্য প্রোডাক্ট আপলোড করুন। POS-এও একই টেমপ্লেট।</p>
                 </div>
                 <button onclick="closeBulkImportModal()" class="text-stone-400 hover:text-stone-800 p-1.5 rounded-lg hover:bg-[#eae5db]">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
@@ -623,20 +629,37 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
             </div>
 
             <div class="p-6 space-y-6">
+                <div>
+                    <label class="block text-stone-600 font-mono font-semibold mb-1.5">কী ইম্পোর্ট করবেন? *</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="flex items-center gap-2 p-3 bg-[#faf8f5] border border-[#d8d3c7] rounded-lg cursor-pointer has-[:checked]:border-stone-900 has-[:checked]:bg-white">
+                            <input type="radio" name="bulk_import_type" value="books" checked onchange="updateBulkImportType()">
+                            <span class="font-semibold text-stone-900">বই (Books)</span>
+                        </label>
+                        <label class="flex items-center gap-2 p-3 bg-[#faf8f5] border border-[#d8d3c7] rounded-lg cursor-pointer has-[:checked]:border-stone-900 has-[:checked]:bg-white">
+                            <input type="radio" name="bulk_import_type" value="items" onchange="updateBulkImportType()">
+                            <span class="font-semibold text-stone-900">অন্যান্য প্রোডাক্ট</span>
+                        </label>
+                    </div>
+                </div>
+
                 <div class="bg-[#faf8f5] border border-[#e7e3da] rounded-xl p-4 flex items-center justify-between">
                     <div>
-                        <h4 class="font-bold text-stone-900">স্যাম্পল CSV ফাইল টেমপ্লেট</h4>
+                        <h4 class="font-bold text-stone-900" id="bulk-template-title">বইয়ের CSV টেমপ্লেট</h4>
                         <p class="text-[11px] text-stone-500 mt-0.5">টেমপ্লেট ডাউনলোড করে প্রয়োজনীয় কলাম পূরণ করুন</p>
                     </div>
-                    <a href="download_sample_csv.php" class="px-3.5 py-1.5 bg-white hover:bg-[#eae5db] text-stone-800 border border-[#d8d3c7] rounded-lg font-mono text-xs transition-colors shadow-xs">
+                    <a id="bulk-template-link" href="download_sample_csv.php?type=books" class="px-3.5 py-1.5 bg-white hover:bg-[#eae5db] text-stone-800 border border-[#d8d3c7] rounded-lg font-mono text-xs transition-colors shadow-xs">
                         ডাউনলোড
                     </a>
                 </div>
 
                 <div class="p-3 bg-amber-50/70 border border-amber-200/80 rounded-xl text-[11px] text-amber-900 font-mono flex items-start gap-2">
                     <span class="text-base leading-none">💡</span>
-                    <div>
-                        <span class="font-bold">ডুপ্লিকেট প্রতিরোধ সতর্কতা:</span> প্রতিটি বইয়ের সঠিক ও অনন্য <strong>ISBN</strong> নম্বর দিন। ইতোমধ্যে বিদ্যমান ISBN বা বইয়ের নাম ও লেখক ডুপ্লিকেট হিসেবে চিহ্নিত হলে তা স্বয়ংক্রিয়ভাবে স্কিপ হবে।
+                    <div id="bulk-import-hint-books">
+                        <span class="font-bold">আবশ্যক কলাম:</span> title, author, isbn, sell_price। <strong>sell_price</strong> = মুদ্রিত দাম (MRP), <strong>discount_price</strong> = ছাড়ের পর দাম (ঐচ্ছিক)। category হবে "Books" বা তার সাব-ক্যাটাগরি। একই ISBN বা একই নাম+লেখকের বই স্বয়ংক্রিয়ভাবে স্কিপ হবে।
+                    </div>
+                    <div id="bulk-import-hint-items" class="hidden">
+                        <span class="font-bold">আবশ্যক কলাম:</span> name, sell_price। category না থাকলে নতুন তৈরি হবে (বইয়ের ক্যাটাগরি দেওয়া যাবে না)। barcode খালি থাকলে স্বয়ংক্রিয়ভাবে তৈরি হবে। একই barcode স্কিপ হবে।
                     </div>
                 </div>
 
@@ -684,7 +707,7 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
                     <label class="block text-stone-700 font-bold mb-1.5">ক্যাটাগরি</label>
                     <select name="item_type" id="inv_item_type" class="w-full bg-[#faf8f5] border border-[#d8d3c7] rounded-lg px-3.5 py-2 text-stone-900 focus:outline-none focus:border-stone-900">
                         <option value="">নির্বাচন করুন</option>
-                        <?php foreach ($categories as $cat): ?>
+                        <?php foreach ($item_categories as $cat): ?>
                             <option value="<?php echo $cat['id']; ?>"><?php echo str_repeat('── ', (int)($cat['depth'] ?? 0)) . htmlspecialchars($cat['name']); ?></option>
                         <?php endforeach; ?>
                     </select>
@@ -710,7 +733,8 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
                     </div>
                     <div>
                         <label class="block text-stone-700 font-bold mb-1.5">সাপ্লায়ার</label>
-                        <input type="text" name="supplier_name" id="inv_item_supplier" placeholder="সাপ্লায়ার বা ভেন্ডরের নাম" class="w-full bg-[#faf8f5] border border-[#d8d3c7] rounded-lg px-3.5 py-2 text-stone-900 focus:outline-none focus:border-stone-900">
+                        <input type="hidden" name="supplier_id" id="inv_item_supplier_id" value="">
+                        <input type="text" name="supplier_name" id="inv_item_supplier" placeholder="সাপ্লায়ার খুঁজুন…" class="w-full bg-[#faf8f5] border border-[#d8d3c7] rounded-lg px-3.5 py-2 text-stone-900 focus:outline-none focus:border-stone-900">
                     </div>
                 </div>
                 <div>
@@ -736,6 +760,7 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
         </div>
     </div>
 
+    <script src="/admin/assets/supplier-picker.js?v=1.0"></script>
     <script>
         let inventoryState = {
             tab: 'books',
@@ -826,12 +851,29 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
                 });
         }
 
+        // Supplier search + dropdown (shared component, same as POS)
+        let bookSupplierPicker = null;
+        let itemSupplierPicker = null;
+        document.addEventListener('DOMContentLoaded', () => {
+            const urls = { listUrl: '/admin/dashboard/suppliers_api.php', addUrl: '/admin/dashboard/suppliers_api.php', lang: 'bn' };
+            bookSupplierPicker = SupplierPicker.attach(Object.assign({
+                input: document.getElementById('book_supplier_name'),
+                hidden: document.getElementById('book_supplier_id'),
+                contact: document.getElementById('book_supplier_contact')
+            }, urls));
+            itemSupplierPicker = SupplierPicker.attach(Object.assign({
+                input: document.getElementById('inv_item_supplier'),
+                hidden: document.getElementById('inv_item_supplier_id')
+            }, urls));
+        });
+
         function openAddInventoryItemModal() {
             const form = document.getElementById('inventory-item-form');
             form.reset();
             document.getElementById('inv_item_id').value = '0';
             document.getElementById('inv_item_qty').value = '0';
             document.getElementById('inv_item_website').checked = true;
+            if (itemSupplierPicker) itemSupplierPicker.reset();
             document.getElementById('inv-item-modal-title').innerText = 'নতুন প্রোডাক্ট যোগ করুন';
             document.getElementById('inv-item-submit-btn').innerText = 'সংরক্ষণ করুন';
             const m = document.getElementById('inventory-item-modal');
@@ -847,7 +889,7 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
             document.getElementById('inv_item_cost').value = (parseFloat(item.unit_cost) > 0) ? item.unit_cost : '';
             document.getElementById('inv_item_qty').value = item.quantity || 0;
             document.getElementById('inv_item_barcode').value = item.barcode || '';
-            document.getElementById('inv_item_supplier').value = item.supplier_name || '';
+            if (itemSupplierPicker) itemSupplierPicker.setValue(item.supplier_id || '', item.supplier_name || '');
             document.getElementById('inv_item_desc').value = item.description || '';
             document.getElementById('inv_item_website').checked = parseInt(item.website) === 1;
             document.getElementById('inv-item-modal-title').innerText = 'প্রোডাক্ট সম্পাদনা';
@@ -867,6 +909,8 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
             e.preventDefault();
             const btn = document.getElementById('inv-item-submit-btn');
             const isNew = parseInt(document.getElementById('inv_item_id').value || '0') <= 0;
+            const supErr = itemSupplierPicker ? itemSupplierPicker.validate() : null;
+            if (supErr) { showToast(supErr, true); return; }
             btn.disabled = true;
             btn.innerText = 'সংরক্ষণ হচ্ছে...';
             const fd = new FormData(document.getElementById('inventory-item-form'));
@@ -975,6 +1019,7 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
             form.is_borrowable.checked = false;
             form.is_suggested.checked = true;
             if (form.website) form.website.checked = true;
+            if (bookSupplierPicker) bookSupplierPicker.reset();
             updatePricePreview();
             document.getElementById('add-book-modal').classList.remove('hidden');
             document.getElementById('add-book-modal').classList.add('flex');
@@ -1108,7 +1153,7 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
             form.purchase_price.value = (parseFloat(book.purchase_price) > 0) ? book.purchase_price : '';
             form.stock_qty.value = book.stock_qty !== undefined ? book.stock_qty : 0;
             form.min_stock_level.value = book.min_stock_level !== undefined ? book.min_stock_level : 2;
-            form.supplier_name.value = book.supplier_name || '';
+            if (bookSupplierPicker) bookSupplierPicker.setValue(book.supplier_id || '', book.supplier_name || '');
             form.supplier_contact.value = book.supplier_contact || '';
             form.description.value = book.description || '';
             form.is_borrowable.checked = parseInt(book.is_borrowable) === 1;
@@ -1129,6 +1174,9 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
         function handleBookSubmit(e) {
             e.preventDefault();
             const form = e.target;
+
+            const supErr = bookSupplierPicker ? bookSupplierPicker.validate() : null;
+            if (supErr) { alert('⚠️ ' + supErr); return; }
 
             // ISBN Validation
             const isbnInput = form.isbn;
@@ -1235,6 +1283,24 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
             document.getElementById('bulk-import-modal').classList.remove('flex');
         }
 
+        function getBulkImportType() {
+            const r = document.querySelector('input[name="bulk_import_type"]:checked');
+            return r ? r.value : 'books';
+        }
+
+        function updateBulkImportType() {
+            const t = getBulkImportType();
+            document.getElementById('bulk-template-link').href = 'download_sample_csv.php?type=' + t;
+            document.getElementById('bulk-template-title').textContent = t === 'items' ? 'অন্যান্য প্রোডাক্টের CSV টেমপ্লেট' : 'বইয়ের CSV টেমপ্লেট';
+            document.getElementById('bulk-import-hint-books').classList.toggle('hidden', t === 'items');
+            document.getElementById('bulk-import-hint-items').classList.toggle('hidden', t !== 'items');
+            document.getElementById('bulk-import-results').classList.add('hidden');
+        }
+
+        function escapeBulkHtml(str) {
+            return String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
         function handleBulkImport(e) {
             e.preventDefault();
             const fileInput = document.getElementById('csv_file_input');
@@ -1242,6 +1308,7 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
 
             const formData = new FormData();
             formData.append('csv_file', fileInput.files[0]);
+            formData.append('import_type', getBulkImportType());
 
             const btn = document.getElementById('bulk-submit-btn');
             const resultsDiv = document.getElementById('bulk-import-results');
@@ -1258,12 +1325,18 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
             .then(data => {
                 resultsDiv.classList.remove('hidden');
                 if (data.success) {
-                    let resultHtml = `<div class="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg font-mono text-xs mb-2">✅ ${data.message}</div>`;
+                    let resultHtml = `<div class="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg font-mono text-xs mb-2">✅ ${escapeBulkHtml(data.message)}</div>`;
+                    if (data.notes && data.notes.length > 0) {
+                        resultHtml += `<div class="p-3 bg-sky-50 border border-sky-200 rounded-lg text-xs font-mono max-h-32 overflow-y-auto space-y-1 mb-2">
+                            <p class="font-bold text-sky-900 mb-1">নোট:</p>`;
+                        data.notes.forEach(n => { resultHtml += `<p class="text-sky-800 text-[11px]">• ${escapeBulkHtml(n)}</p>`; });
+                        resultHtml += `</div>`;
+                    }
                     if (data.errors && data.errors.length > 0) {
                         resultHtml += `<div class="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs font-mono max-h-40 overflow-y-auto space-y-1">
-                            <p class="font-bold text-amber-900 mb-1">বাদ পড়া সারিগুলোর বিবরণ (${data.skipped_count}টি):</p>`;
+                            <p class="font-bold text-amber-900 mb-1">বাদ পড়া সারিগুলোর বিবরণ (${data.skipped_count}টি):</p>`;
                         data.errors.forEach(err => {
-                            resultHtml += `<p class="text-amber-800 text-[11px]">• ${err}</p>`;
+                            resultHtml += `<p class="text-amber-800 text-[11px]">• ${escapeBulkHtml(err)}</p>`;
                         });
                         resultHtml += `</div>`;
                     }
@@ -1271,7 +1344,7 @@ $total_inventory_books = (int)$count_stmt->fetchColumn();
                     showToast('বাল্ক ইম্পোর্ট সম্পন্ন!');
                     loadInventory(1);
                 } else {
-                    resultsDiv.innerHTML = `<div class="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-lg font-mono text-xs">❌ ${data.message}</div>`;
+                    resultsDiv.innerHTML = `<div class="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-lg font-mono text-xs">❌ ${escapeBulkHtml(data.message)}</div>`;
                 }
             })
             .catch(() => {
