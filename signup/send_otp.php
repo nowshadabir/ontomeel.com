@@ -36,6 +36,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit();
     }
 
+    throttle('signup_otp_email', 3, 900, strtolower(trim($_POST['email'] ?? '')));
+
     $full_name = trim($_POST['full_name'] ?? '');
     $email = strtolower(trim($_POST['email'] ?? ''));
     $raw_phone = $_POST['phone'] ?? '';
@@ -76,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     // Generate 6 digit OTP
-    $otp = rand(100000, 999999);
+    $otp = random_int(100000, 999999);
     $expiry = time() + (10 * 60); // 10 minutes valid
 
     // Store in session

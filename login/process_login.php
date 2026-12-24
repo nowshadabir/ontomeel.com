@@ -9,8 +9,8 @@ function normalize_login_id($input) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Rate limiting check: 10 attempts per 5 minutes
-    if (!check_rate_limit('login', 10, 300)) {
+    // Per IP here; per account below
+    if (!check_rate_limit('login', 30, 300)) {
         log_security_event('rate_limit_exceeded', ['identifier' => 'login']);
         $redirect = trim($_POST['redirect'] ?? ($_GET['redirect'] ?? ''));
         $error_redirect = "index.php?error=rate_limit" . (!empty($redirect) ? '&redirect=' . urlencode($redirect) : '');
@@ -42,6 +42,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $user = $stmt->fetch();
 
         if ($user) {
+            // Guessing one account's password is limited no matter which IP or identifier is used
+            if (!check_rate_limit('login_account', 8, 900, 'u' . $user['id'])) {
+                log_security_event('rate_limit_exceeded', ['identifier' => 'login_account', 'member_id' => $user['id']]);
+                header("Location: index.php?error=rate_limit");
+                exit();
+            }
+
             $password_valid = false;
 
             // Verify password using bcrypt
@@ -58,7 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($password_valid) {
                 // Clear rate limiting counter on success
-                clear_rate_limit('login');
+                clear_rate_limit('login_account', 'u' . $user['id']);
 
                 // Regenerate session ID to prevent fixation
                 session_regenerate_id(true);
@@ -83,7 +90,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $target_url = '../dashboard/';
                 if (!empty($redirect)) {
                     // Safe internal path validation
-                    if (!preg_match('/^https?:\/\/|^\/\//i', $redirect)) {
+                    // Relative paths only: no scheme, no //host, no backslashes or control characters
+                    if (!preg_match('/^[a-z][a-z0-9+.\-]*:|^\/\/|[\\\x00-\x1f]/i', $redirect)) {
                         $target_url = $redirect;
                     }
                 }

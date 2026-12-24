@@ -5,6 +5,7 @@ $message = '';
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['email'])) {
+    throttle('unsubscribe', 5, 600, null, false);
     $email = filter_var(trim($_POST['email']), FILTER_VALIDATE_EMAIL);
 
     if (!$email) {

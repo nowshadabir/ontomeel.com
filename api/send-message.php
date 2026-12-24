@@ -3,6 +3,8 @@ header('Content-Type: application/json');
 include '../includes/db_connect.php';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    throttle('contact', 5, 600);
+
     $name = $_POST['name'] ?? '';
     $email = $_POST['email'] ?? '';
     $subject = $_POST['subject'] ?? '';

@@ -1,5 +1,10 @@
 <?php
 // sslcommerz/success.php
+// The gateway posts here cross-site without our cookie: do not start a new session over the user's one
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    define('NO_SESSION', true);
+}
+
 require_once __DIR__ . '/../includes/db_connect.php';
 require_once __DIR__ . '/config.php';
 
@@ -102,8 +107,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
 
                     // Transaction ID match verification
-                    if ($is_valid && !empty($orderData['trx_id']) && !empty($result['tran_id'])) {
-                        if ($orderData['trx_id'] !== $result['tran_id']) {
+                    if ($is_valid) {
+                        // The validated payment must have been started for this very order
+                        if (strpos($result['tran_id'] ?? '', 'ONT-' . $orderData['id'] . '-') !== 0) {
                             error_log("SSLCommerz TRANSACTION MISMATCH: Order TrxID {$orderData['trx_id']} vs Gateway TrxID {$result['tran_id']}");
                             $is_valid = false;
                         }
@@ -332,33 +338,16 @@ if (empty($customer_name) && !empty($orderData['member_id'])) {
 $is_paid = ($orderData && $orderData['payment_status'] === 'Paid');
 $is_risk = ($orderData && strpos($orderData['notes'] ?? '', 'Risk Level 1') !== false);
 
-// IDOR / Access Authorization Check & Seamless Session Restoration
+// IDOR / Access Authorization Check: owner, the browser that placed it, or the holder of the transaction ID.
+// Never log anyone in from URL parameters.
 $is_authorized = true;
 if ($orderData) {
-    if (!empty($orderData['member_id'])) {
-        $logged_user = $_SESSION['user_id'] ?? null;
-        if ($is_paid && empty($logged_user)) {
-            $mStmt = $pdo->prepare("SELECT * FROM members WHERE id = ?");
-            $mStmt->execute([(int)$orderData['member_id']]);
-            $mRow = $mStmt->fetch(PDO::FETCH_ASSOC);
-            if ($mRow) {
-                $_SESSION['user_id'] = $mRow['id'];
-                $_SESSION['user_name'] = $mRow['full_name'];
-                $_SESSION['membership_id'] = $mRow['membership_id'];
-                $_SESSION['membership_plan'] = $mRow['membership_plan'] ?? 'None';
-                $_SESSION['last_activity'] = time();
-                $_SESSION['created_at'] = time();
-                $logged_user = $mRow['id'];
-            }
-        }
-        if ($logged_user != $orderData['member_id']) {
-            if (empty($tran_id) || $orderData['trx_id'] !== $tran_id) {
-                $is_authorized = false;
-            }
-        }
-    }
+    $is_authorized = (!empty($orderData['member_id']) && (int)($_SESSION['user_id'] ?? 0) === (int)$orderData['member_id'])
+        || in_array((int)$orderData['id'], $_SESSION['own_orders'] ?? [], true)
+        || (!empty($tran_id) && !empty($orderData['trx_id']) && hash_equals($orderData['trx_id'], $tran_id));
 }
 
+$loc = [];
 // Correct path prefix for assets, tailwind-config, style.css, script.js
 $path_prefix = '../';
 $inv_prefix = !empty($orderData['invoice_no']) ? $orderData['invoice_no'] . ' - ' : '';

@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once '../../includes/db_connect.php';
 require_once '../../includes/smtp_client.php';
 
@@ -12,6 +11,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         echo json_encode(['success' => false, 'message' => 'ইমেইল এড্রেস প্রয়োজন।']);
         exit();
     }
+
+    throttle('admin_recovery_otp', 5, 900);
+    throttle('admin_recovery_otp_email', 3, 900, strtolower($email));
 
     // Check if admin exists in admins table
     $stmt = $pdo->prepare("SELECT id, full_name FROM admins WHERE email = ?");
@@ -26,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     require_once '../../includes/notification_helper.php';
 
     // Generate 6 digit OTP
-    $otp = rand(100000, 999999);
+    $otp = random_int(100000, 999999);
     $expiry = time() + (15 * 60); // 15 minutes valid
 
     // Store in session specifically for admin recovery

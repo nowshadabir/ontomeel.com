@@ -30,6 +30,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $admin = $stmt->fetch();
 
         if ($admin) {
+            if (!check_rate_limit('admin_login_account', 8, 900, 'a' . $admin['id'])) {
+                log_security_event('rate_limit_exceeded', ['identifier' => 'admin_login_account', 'admin_id' => $admin['id']]);
+                header("Location: " . $login_page . "?error=rate_limit");
+                exit();
+            }
+
             $password_valid = false;
 
             // Verify password using bcrypt (secure hashing)
@@ -47,6 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($password_valid) {
                 // Clear any rate limits on success
                 clear_rate_limit('admin_login');
+                clear_rate_limit('admin_login_account', 'a' . $admin['id']);
 
                 // Authentication successful - regenerate session ID
                 session_regenerate_id(true);

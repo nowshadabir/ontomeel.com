@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once '../includes/db_connect.php';
 require_once '../includes/notification_helper.php';
 
@@ -65,7 +64,7 @@ try {
     $paid_amount = (float) $order['total_amount'];
     $method = $order['payment_method'];
 
-    if ($paid_amount > 0) {
+    if ($paid_amount > 0 && $order['payment_status'] === 'Paid') {
         $should_refund = false;
         if (in_array($method, ['Wallet', 'Bkash', 'Nagad', 'Card'])) {
             $should_refund = true;
@@ -113,5 +112,6 @@ try {
 
 } catch (Exception $e) {
     $pdo->rollBack();
-    echo json_encode(['success' => false, 'message' => 'ত্রুটি: ' . $e->getMessage()]);
+    error_log('Cancel Order Error: ' . $e->getMessage());
+    echo json_encode(['success' => false, 'message' => 'ত্রুটি হয়েছে। আবার চেষ্টা করুন।']);
 }

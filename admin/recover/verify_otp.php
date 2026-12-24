@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once '../../includes/db_connect.php';
 header('Content-Type: application/json');
 
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
@@ -18,13 +18,15 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
         exit();
     }
 
-    if (time() > $req['expiry']) {
-        echo json_encode(['success' => false, 'message' => 'ওটিপি-র মেয়াদ শেষ হয়ে গেছে।']);
-        exit();
-    }
-
-    if ($req['otp'] != $otp) {
-        echo json_encode(['success' => false, 'message' => 'ভুল ওটিপি দিয়েছেন।']);
+    throttle('admin_recovery_verify', 15, 900);
+    $otp_state = check_session_otp('admin_recovery_request', trim($otp));
+    if ($otp_state !== 'ok') {
+        $otp_errors = [
+            'wrong' => 'ভুল ওটিপি দিয়েছেন।',
+            'expired' => 'ওটিপি-র মেয়াদ শেষ হয়ে গেছে।',
+            'locked' => 'অনেকবার ভুল কোড দিয়েছেন। নতুন ওটিপি পাঠান।',
+        ];
+        echo json_encode(['success' => false, 'message' => $otp_errors[$otp_state] ?? 'ওটিপি সেশন শেষ হয়ে গেছে।']);
         exit();
     }
 

@@ -2,6 +2,11 @@
 // membership/sslcommerz_return.php
 // Handles SSLCommerz returns for membership subscriptions with PRG pattern
 
+// The gateway posts here cross-site without our cookie: do not start a new session over the user's one
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    define('NO_SESSION', true);
+}
+
 require_once __DIR__ . '/../includes/db_connect.php';
 require_once __DIR__ . '/../sslcommerz/config.php';
 require_once __DIR__ . '/../includes/notification_helper.php';
@@ -49,12 +54,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($status_post === 'FAILED') {
         $error_msg = 'গেটওয়ে থেকে পেমেন্ট ব্যর্থ হয়েছে।';
         if ($req_id_raw > 0) {
-            $pdo->prepare("UPDATE membership_requests SET status = 'Cancelled' WHERE id = ? AND status = 'Pending'")->execute([$req_id_raw]);
+            $pdo->prepare("UPDATE membership_requests SET status = 'Cancelled' WHERE id = ? AND trx_id = ? AND status = 'Pending'")->execute([$req_id_raw, $tran_id]);
         }
     } elseif ($status_post === 'CANCELLED') {
         $error_msg = 'পেমেন্ট প্রক্রিয়াটি বাতিল করা হয়েছে।';
         if ($req_id_raw > 0) {
-            $pdo->prepare("UPDATE membership_requests SET status = 'Cancelled' WHERE id = ? AND status = 'Pending'")->execute([$req_id_raw]);
+            $pdo->prepare("UPDATE membership_requests SET status = 'Cancelled' WHERE id = ? AND trx_id = ? AND status = 'Pending'")->execute([$req_id_raw, $tran_id]);
         }
     } elseif (!empty($val_id)) {
         // Server-to-Server Validation Call
@@ -77,16 +82,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($http_code == 200 && $result && isset($result['status']) && ($result['status'] === 'VALID' || $result['status'] === 'VALIDATED')) {
             $verified_amount = (float)($result['amount'] ?? $amount_post);
             $verified_currency = strtoupper($result['currency'] ?? 'BDT');
-            $expected_amount = (float)$plans[$plan_key]['price'];
-
-            if ($user_id_raw <= 0 && !empty($result['value_a'])) {
-                $user_id_raw = (int)$result['value_a'];
-            }
-            if (!empty($result['value_b']) && isset($plans[$result['value_b']])) {
-                $plan_key = trim($result['value_b']);
-            }
-            if ($req_id_raw <= 0 && !empty($result['value_c'])) {
-                $req_id_raw = (int)$result['value_c'];
+            // Who paid for what comes from our own request row, never from posted fields
+            $tran_id = (string)($result['tran_id'] ?? '');
+            $reqStmt = $pdo->prepare("SELECT id, member_id, plan FROM membership_requests WHERE trx_id = ? LIMIT 1");
+            $reqStmt->execute([$tran_id]);
+            $request = strpos($tran_id, 'MEM-') === 0 ? $reqStmt->fetch(PDO::FETCH_ASSOC) : false;
+            if ($request && isset($plans[$request['plan']])) {
+                $user_id_raw = (int)$request['member_id'];
+                $plan_key = $request['plan'];
+                $req_id_raw = (int)$request['id'];
+                $expected_amount = (float)$plans[$plan_key]['price'];
+            } else {
+                $verified_currency = ''; // unknown transaction: reject below
+                $expected_amount = 0;
             }
 
             if ($verified_currency === 'BDT' && $verified_amount >= ($expected_amount - 0.05)) {
@@ -104,6 +112,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $mStmt = $pdo->prepare("SELECT id, full_name, email, membership_id, membership_plan, plan_expire_date FROM members WHERE id = ? FOR UPDATE");
                         $mStmt->execute([$user_id_raw]);
                         $member = $mStmt->fetch(PDO::FETCH_ASSOC);
+
+                        $again = $pdo->prepare("SELECT id FROM transactions WHERE reference_id = ? LIMIT 1 FOR UPDATE");
+                        $again->execute([$val_id]);
+                        if ($again->fetch()) {
+                            $is_success = true;
+                            $member = false;
+                        }
 
                         if ($member) {
                             // 2. Expiration Logic: Extend if same plan, or cancel and start fresh if switching plan
@@ -137,14 +152,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                             $pdo->commit();
                             $is_success = true;
-
-                            // Update active session plan & ensure session is populated
-                            $_SESSION['user_id'] = $member['id'];
-                            $_SESSION['user_name'] = $member['full_name'];
-                            $_SESSION['membership_id'] = $member['membership_id'];
-                            $_SESSION['membership_plan'] = $plan_key;
-                            $_SESSION['last_activity'] = time();
-                            $_SESSION['created_at'] = time();
 
                             // Retrieve updated expiration date for notification
                             $dateStmt = $pdo->prepare("SELECT plan_expire_date FROM members WHERE id = ?");
@@ -211,29 +218,6 @@ if (!empty($_SESSION['user_id'])) {
     $stmt = $pdo->prepare("SELECT * FROM members WHERE id = ?");
     $stmt->execute([$_SESSION['user_id']]);
     $member = $stmt->fetch(PDO::FETCH_ASSOC);
-}
-
-// Fallback: If session was lost across cross-site POST gateway redirect, resolve member from verified transaction or request ID
-if (!$member && (!empty($tran_id) || $req_id > 0)) {
-    $stmt = $pdo->prepare("
-        SELECT m.* 
-        FROM membership_requests mr 
-        JOIN members m ON mr.member_id = m.id 
-        WHERE (mr.trx_id = ? OR mr.id = ?) AND mr.status = 'Confirmed'
-        LIMIT 1
-    ");
-    $stmt->execute([$tran_id, $req_id]);
-    $member = $stmt->fetch(PDO::FETCH_ASSOC);
-}
-
-// Ensure the authenticated user session is active and restored
-if ($member && empty($_SESSION['user_id'])) {
-    $_SESSION['user_id'] = $member['id'];
-    $_SESSION['user_name'] = $member['full_name'];
-    $_SESSION['membership_id'] = $member['membership_id'];
-    $_SESSION['membership_plan'] = $member['membership_plan'] ?? $plan_key;
-    $_SESSION['last_activity'] = time();
-    $_SESSION['created_at'] = time();
 }
 
 $is_success = ($status_req === 'success');

@@ -1,6 +1,5 @@
 <?php
 error_reporting(0);
-session_start();
 include '../../includes/db_connect.php';
 
 header('Content-Type: application/json');

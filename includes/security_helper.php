@@ -100,94 +100,129 @@ function sanitize_html($data)
 
 /**
  * Rate limiting - Simple file-based rate limiter
+ * Counts per client IP, or per $key (e.g. an account id) when one is given.
  * Returns true if request is allowed, false if rate limited
  */
-function check_rate_limit($identifier, $max_attempts = 10, $time_window = 300)
+function rate_limit_file($identifier, $key = null)
 {
-    $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
-    // Allow more attempts on local development
-    if ($ip === '127.0.0.1' || $ip === '::1' || $ip === 'localhost' || $ip === 'unknown') {
-        $max_attempts = max($max_attempts, 50);
-    }
-
-    $key = $identifier . '_' . $ip;
-    $cache_file = sys_get_temp_dir() . '/rate_limit_' . md5($key) . '.txt';
-
-    $now = time();
-    $attempts = [];
-
-    // Read existing attempts
-    if (file_exists($cache_file)) {
-        $data = @file_get_contents($cache_file);
-        $attempts = json_decode($data, true) ?: [];
-
-        // Clean old attempts
-        $attempts = array_filter($attempts, function ($timestamp) use ($now, $time_window) {
-            return ($now - $timestamp) < $time_window;
-        });
-    }
-
-    // Check if rate limited
-    if (count($attempts) >= $max_attempts) {
-        return false;
-    }
-
-    // Add new attempt
-    $attempts[] = $now;
-
-    // Save attempts
-    @file_put_contents($cache_file, json_encode($attempts));
-
-    return true;
+    $key = $key ?? ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+    return sys_get_temp_dir() . '/rate_limit_' . md5(__DIR__ . '|' . $identifier . '|' . $key) . '.txt';
 }
 
-function clear_rate_limit($identifier)
+function check_rate_limit($identifier, $max_attempts = 10, $time_window = 300, $key = null)
 {
-    $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
-    $key = $identifier . '_' . $ip;
-    $cache_file = sys_get_temp_dir() . '/rate_limit_' . md5($key) . '.txt';
-
-    if (file_exists($cache_file)) {
-        @unlink($cache_file);
+    $fp = @fopen(rate_limit_file($identifier, $key), 'c+');
+    if (!$fp) {
+        error_log("Rate limiter cannot write to temp dir ($identifier)");
+        return true;
     }
+    flock($fp, LOCK_EX); // parallel requests must not slip past the counter
 
-    // Also clear generic key
-    $generic_key = $identifier . '_127.0.0.1';
-    @unlink(sys_get_temp_dir() . '/rate_limit_' . md5($generic_key) . '.txt');
-    $generic_key_v6 = $identifier . '_::1';
-    @unlink(sys_get_temp_dir() . '/rate_limit_' . md5($generic_key_v6) . '.txt');
+    $now = time();
+    $attempts = json_decode(stream_get_contents($fp), true) ?: [];
+    $attempts = array_values(array_filter($attempts, function ($t) use ($now, $time_window) {
+        return ($now - $t) < $time_window;
+    }));
+
+    $allowed = count($attempts) < $max_attempts;
+    if ($allowed) {
+        $attempts[] = $now;
+        rewind($fp);
+        ftruncate($fp, 0);
+        fwrite($fp, json_encode($attempts));
+    }
+    flock($fp, LOCK_UN);
+    fclose($fp);
+
+    return $allowed;
 }
 
 /**
- * Get current rate limit remaining attempts
+ * Stop the request with HTTP 429 when the limit is exceeded.
  */
-function get_rate_limit_remaining($identifier, $max_attempts = 5)
+function throttle($identifier, $max_attempts, $time_window, $key = null, $json = true)
 {
-    $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
-    $key = $identifier . '_' . $ip;
-    $cache_file = sys_get_temp_dir() . '/rate_limit_' . md5($key) . '.txt';
-
-    $now = time();
-    $attempts = [];
-
-    if (file_exists($cache_file)) {
-        $data = file_get_contents($cache_file);
-        $attempts = json_decode($data, true) ?: [];
-
-        // Clean old attempts
-        $attempts = array_filter($attempts, function ($timestamp) use ($now) {
-            return ($now - $timestamp) < 300;
-        });
+    if (check_rate_limit($identifier, $max_attempts, $time_window, $key)) {
+        return;
     }
-
-    return max(0, $max_attempts - count($attempts));
+    log_security_event('rate_limit_exceeded', ['identifier' => $identifier]);
+    http_response_code(429);
+    header('Retry-After: ' . $time_window);
+    $message = 'অতিরিক্ত অনুরোধ করা হয়েছে! কিছুক্ষণ পর আবার চেষ্টা করুন।';
+    if ($json) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['success' => false, 'status' => 'error', 'message' => $message], JSON_UNESCAPED_UNICODE);
+    } else {
+        header('Content-Type: text/plain; charset=utf-8');
+        echo $message;
+    }
+    exit;
 }
+
+function clear_rate_limit($identifier, $key = null)
+{
+    @unlink(rate_limit_file($identifier, $key));
+}
+
+/**
+ * Check an OTP held in $_SESSION[$slot]. The code is destroyed after 5 wrong tries.
+ * Returns 'ok', 'wrong', 'expired', 'locked' or 'missing'.
+ */
+function check_session_otp($slot, $submitted, $expiry_field = 'expiry')
+{
+    if (empty($_SESSION[$slot]['otp'])) {
+        return 'missing';
+    }
+    if (time() > $_SESSION[$slot][$expiry_field]) {
+        unset($_SESSION[$slot]);
+        return 'expired';
+    }
+    if (hash_equals((string) $_SESSION[$slot]['otp'], (string) $submitted)) {
+        return 'ok';
+    }
+    $_SESSION[$slot]['tries'] = ($_SESSION[$slot]['tries'] ?? 0) + 1;
+    if ($_SESSION[$slot]['tries'] >= 5) {
+        unset($_SESSION[$slot]);
+        return 'locked';
+    }
+    return 'wrong';
+}
+
+/**
+ * CSRF defence: refuse POSTs that a browser sent from another website.
+ * Payment gateway callbacks define NO_SESSION and are exempt (they carry no session).
+ */
+function reject_cross_site_post()
+{
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || defined('NO_SESSION')) {
+        return;
+    }
+    $source = $_SERVER['HTTP_ORIGIN'] ?? ($_SERVER['HTTP_REFERER'] ?? '');
+    if ($source === '') {
+        return;
+    }
+    $strip = function ($host) {
+        return preg_replace('/^www\./', '', strtolower((string) $host));
+    };
+    $from = $strip(parse_url($source, PHP_URL_HOST));
+    $here = $strip(parse_url('http://' . ($_SERVER['HTTP_HOST'] ?? ''), PHP_URL_HOST));
+    if ($from === '' || $from !== $here) {
+        http_response_code(403);
+        exit('Cross-site request blocked.');
+    }
+}
+reject_cross_site_post();
 
 /**
  * Secure session configuration
  */
 function init_secure_session()
 {
+    // Cross-site gateway POSTs arrive without the cookie; starting a session would log the user out.
+    if (defined('NO_SESSION')) {
+        return true;
+    }
+
     if (session_status() == PHP_SESSION_NONE) {
         $isHttps = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on')
             || (isset($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https');

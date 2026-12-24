@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once '../includes/db_connect.php';
 
 header('Content-Type: application/json');
@@ -50,6 +49,8 @@ try {
         echo json_encode(['success' => false, 'message' => 'সঠিক ইমেইল এড্রেস প্রদান করুন।']);
         exit();
     }
+
+    throttle('preorder', 5, 600);
 
     // Verify pre-order item existence
     $po_stmt = $pdo->prepare("SELECT * FROM pre_orders WHERE id = ?");
@@ -143,6 +144,7 @@ try {
     }
 
     $pdo->commit();
+    $_SESSION['own_orders'][] = $order_id;
 
     // Return order ID and redirect URL to SSLCommerz initiation
     echo json_encode([
@@ -156,10 +158,12 @@ try {
     if (isset($pdo) && $pdo->inTransaction()) {
         $pdo->rollBack();
     }
-    echo json_encode(['success' => false, 'message' => 'ডাটাবেস ত্রুটি: ' . $e->getMessage()]);
+    error_log('Pre-order Error: ' . $e->getMessage());
+    echo json_encode(['success' => false, 'message' => 'ডাটাবেস ত্রুটি হয়েছে। আবার চেষ্টা করুন।']);
 } catch (Exception $e) {
     if (isset($pdo) && $pdo->inTransaction()) {
         $pdo->rollBack();
     }
-    echo json_encode(['success' => false, 'message' => 'ত্রুটি: ' . $e->getMessage()]);
+    error_log('Pre-order Error: ' . $e->getMessage());
+    echo json_encode(['success' => false, 'message' => 'ত্রুটি হয়েছে। আবার চেষ্টা করুন।']);
 }

@@ -26,13 +26,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $signup_data = $_SESSION['signup_data'];
 
     // Verify OTP and Expiry
-    if ((string)$submitted_otp !== (string)$signup_data['otp']) {
-        echo json_encode(['success' => false, 'message' => 'ভুল ওটিপি কোড দিয়েছেন।']);
-        exit();
-    }
-
-    if (time() > $signup_data['otp_expiry']) {
-        echo json_encode(['success' => false, 'message' => 'ওটিপির মেয়াদ শেষ হয়ে গিয়েছে। নতুন কোড পাঠান।']);
+    throttle('signup_verify', 20, 900);
+    $otp_state = check_session_otp('signup_data', $submitted_otp, 'otp_expiry');
+    if ($otp_state !== 'ok') {
+        $otp_errors = [
+            'wrong' => 'ভুল ওটিপি কোড দিয়েছেন।',
+            'expired' => 'ওটিপির মেয়াদ শেষ হয়ে গিয়েছে। নতুন কোড পাঠান।',
+            'locked' => 'অনেকবার ভুল কোড দিয়েছেন। নতুন কোড পাঠান।',
+        ];
+        echo json_encode(['success' => false, 'message' => $otp_errors[$otp_state] ?? 'সেশন শেষ হয়ে গিয়েছে। দয়া করে আবার চেষ্টা করুন।']);
         exit();
     }
 

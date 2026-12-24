@@ -14,6 +14,12 @@ if (!isset($_SESSION['user_id'])) {
 
 $user_id = (int)$_SESSION['user_id'];
 
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header("Location: request.php");
+    exit();
+}
+throttle('membership_init', 5, 600, 'u' . $user_id, false);
+
 // Plans Definition
 $plans = [
     'General' => [
@@ -60,6 +66,9 @@ $base_url = getSSLCommerzBaseUrl();
 
 // Unique Transaction ID for Membership
 $tran_id = 'MEM-' . $user_id . '-' . time();
+
+// Keep only one pending online request per member. A late payment on an older one is still honoured.
+$pdo->prepare("UPDATE membership_requests SET status = 'Cancelled' WHERE member_id = ? AND payment_method = 'SSLCommerz' AND status = 'Pending'")->execute([$user_id]);
 
 // Insert pending membership request
 $insertStmt = $pdo->prepare("INSERT INTO membership_requests (member_id, plan, payment_method, trx_id, amount, status, created_at) VALUES (?, ?, 'SSLCommerz', ?, ?, 'Pending', NOW())");

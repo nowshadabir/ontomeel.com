@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once '../includes/db_connect.php';
+throttle('create_bkash', 10, 600);
 
 $strJsonFileContents = file_get_contents("config.json");
 $array = json_decode($strJsonFileContents, true);

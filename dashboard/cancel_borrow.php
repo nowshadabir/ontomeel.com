@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once '../includes/db_connect.php';
 require_once '../includes/notification_helper.php';
 
@@ -87,6 +86,6 @@ try {
 } catch (PDOException $e) {
     if ($pdo->inTransaction())
         $pdo->rollBack();
-    echo json_encode(['success' => false, 'message' => 'Database error: ' . $e->getMessage()]);
+    echo json_encode(['success' => false, 'message' => 'Database error']);
 }
 ?>

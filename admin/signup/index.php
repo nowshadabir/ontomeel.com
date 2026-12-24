@@ -1,3 +1,14 @@
+<?php
+require_once __DIR__ . '/../../includes/db_connect.php';
+
+// Only a logged-in SuperAdmin may create admin accounts
+$guard = $pdo->prepare("SELECT role FROM admins WHERE id = ?");
+$guard->execute([$_SESSION['admin_id'] ?? 0]);
+if ($guard->fetchColumn() !== 'SuperAdmin') {
+    header("Location: ../login/index.php");
+    exit();
+}
+?>
 <!DOCTYPE html>
 <html lang="bn" class="scroll-smooth">
 

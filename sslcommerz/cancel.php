@@ -1,5 +1,10 @@
 <?php
 // sslcommerz/cancel.php
+// The gateway posts here cross-site without our cookie: do not start a new session over the user's one
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    define('NO_SESSION', true);
+}
+
 require_once __DIR__ . '/../includes/db_connect.php';
 require_once __DIR__ . '/config.php';
 
@@ -12,27 +17,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $order = null;
     if (!empty($order_raw)) {
         if (is_numeric($order_raw)) {
-            $stmt = $pdo->prepare("SELECT id, payment_status FROM orders WHERE id = ? OR invoice_no = ?");
+            $stmt = $pdo->prepare("SELECT id, payment_status, trx_id FROM orders WHERE id = ? OR invoice_no = ?");
             $stmt->execute([(int)$order_raw, $order_raw]);
         } else {
-            $stmt = $pdo->prepare("SELECT id, payment_status FROM orders WHERE invoice_no = ?");
+            $stmt = $pdo->prepare("SELECT id, payment_status, trx_id FROM orders WHERE invoice_no = ?");
             $stmt->execute([$order_raw]);
         }
         $order = $stmt->fetch(PDO::FETCH_ASSOC);
     }
     if (!$order && !empty($inv_raw)) {
-        $stmt = $pdo->prepare("SELECT id, payment_status FROM orders WHERE invoice_no = ?");
+        $stmt = $pdo->prepare("SELECT id, payment_status, trx_id FROM orders WHERE invoice_no = ?");
         $stmt->execute([$inv_raw]);
         $order = $stmt->fetch(PDO::FETCH_ASSOC);
     }
     if (!$order && !empty($tran_id)) {
-        $stmt = $pdo->prepare("SELECT id, payment_status FROM orders WHERE trx_id = ? ORDER BY id DESC LIMIT 1");
+        $stmt = $pdo->prepare("SELECT id, payment_status, trx_id FROM orders WHERE trx_id = ? ORDER BY id DESC LIMIT 1");
         $stmt->execute([$tran_id]);
         $order = $stmt->fetch(PDO::FETCH_ASSOC);
     }
 
     $order_id = $order ? (int)$order['id'] : 0;
-    if ($order && $order['payment_status'] !== 'Paid') {
+    if ($order && $order['payment_status'] !== 'Paid'
+        && $tran_id !== '' && $tran_id === (string)$order['trx_id']) {
         $updateStmt = $pdo->prepare("UPDATE orders SET payment_status = 'Cancelled' WHERE id = ?");
         $updateStmt->execute([$order_id]);
     }

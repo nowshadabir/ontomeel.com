@@ -3,6 +3,11 @@
 // Instant Payment Notification (IPN) Listener
 header('Content-Type: text/plain');
 
+// The gateway posts here cross-site without our cookie: do not start a new session over the user's one
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    define('NO_SESSION', true);
+}
+
 require_once __DIR__ . '/../includes/db_connect.php';
 require_once __DIR__ . '/config.php';
 
@@ -94,8 +99,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' || $_SERVER['REQUEST_METHOD'] === 'GET
                 }
 
                 // Transaction ID match verification
-                if (!empty($orderData['trx_id']) && !empty($result['tran_id'])) {
-                    if ($orderData['trx_id'] !== $result['tran_id']) {
+                // The validated payment must have been started for this very order
+                {
+                    if (strpos($result['tran_id'] ?? '', 'ONT-' . $orderData['id'] . '-') !== 0) {
                         error_log("SSLCommerz IPN TRANSACTION MISMATCH: Order TrxID {$orderData['trx_id']} vs Gateway TrxID {$result['tran_id']}");
                         http_response_code(400);
                         echo "IPN FAILED: TRANSACTION MISMATCH";

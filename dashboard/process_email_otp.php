@@ -1,5 +1,4 @@
 <?php
-session_start();
 include '../includes/db_connect.php';
 
 header('Content-Type: application/json');
@@ -27,7 +26,10 @@ try {
             exit();
         }
 
-        $otp = rand(100000, 999999);
+        throttle('email_otp', 3, 900, 'u' . $_SESSION['user_id']);
+        throttle('email_otp_ip', 10, 900);
+
+        $otp = random_int(100000, 999999);
         $expiry = time() + (10 * 60);
 
         $_SESSION['member_email_otp'] = [
@@ -36,10 +38,6 @@ try {
             'expiry' => $expiry,
         ];
         
-        // --- DEBUG: Log OTP to a file for local testing if email fails to arrive ---
-        file_put_contents(__DIR__ . '/otp_debug.txt', date('Y-m-d H:i:s') . " - OTP for $email is: $otp\n", FILE_APPEND);
-        // --------------------------------------------------------------------------
-
         require_once '../includes/smtp_client.php';
         $smtp_config = [
             'host' => getenv('SMTP_HOST') ?: 'ontomeel.com',
@@ -70,24 +68,19 @@ try {
     if ($action === 'verify_email_otp') {
         $input_otp = trim($_POST['otp'] ?? '');
 
-        if (!isset($_SESSION['member_email_otp'])) {
-            echo json_encode(['success' => false, 'message' => 'OTP সেশন পাওয়া যায়নি। আবার OTP পাঠান।']);
+        throttle('email_otp_verify', 15, 900, 'u' . $_SESSION['user_id']);
+        $otp_state = check_session_otp('member_email_otp', $input_otp);
+        if ($otp_state !== 'ok') {
+            $otp_errors = [
+                'wrong' => 'OTP কোড সঠিক নয়। আবার চেষ্টা করুন।',
+                'expired' => 'OTP মেয়াদ শেষ হয়ে গেছে। নতুন OTP আনুন।',
+                'locked' => 'অনেকবার ভুল কোড দিয়েছেন। নতুন OTP আনুন।',
+            ];
+            echo json_encode(['success' => false, 'message' => $otp_errors[$otp_state] ?? 'OTP সেশন পাওয়া যায়নি। আবার OTP পাঠান।']);
             exit();
         }
 
         $session_data = $_SESSION['member_email_otp'];
-
-        if (time() > $session_data['expiry']) {
-            unset($_SESSION['member_email_otp']);
-            echo json_encode(['success' => false, 'message' => 'OTP মেয়াদ শেষ হয়ে গেছে। নতুন OTP আনুন।']);
-            exit();
-        }
-
-        if ($input_otp != $session_data['otp']) {
-            echo json_encode(['success' => false, 'message' => 'OTP কোড সঠিক নয়। আবার চেষ্টা করুন।']);
-            exit();
-        }
-
         $email = $session_data['email'];
         $stmt = $pdo->prepare("UPDATE members SET email = ? WHERE id = ?");
         $stmt->execute([$email, $_SESSION['user_id']]);
@@ -101,6 +94,7 @@ try {
     echo json_encode(['success' => false, 'message' => 'Invalid action']);
 
 } catch (PDOException $e) {
-    echo json_encode(['success' => false, 'message' => 'ডাটাবেস ত্রুটি: ' . $e->getMessage()]);
+    error_log('Email OTP DB Error: ' . $e->getMessage());
+    echo json_encode(['success' => false, 'message' => 'ডাটাবেস ত্রুটি হয়েছে।']);
 }
 ?>

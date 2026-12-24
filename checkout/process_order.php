@@ -26,6 +26,8 @@ if (!$user_id) {
     sendResponse(false, 'লগইন করা নেই। দয়া করে সাইন-ইন করুন।');
 }
 
+throttle('checkout', 5, 600, 'u' . $user_id);
+
 $name = trim($_POST['name'] ?? '');
 $phone = trim($_POST['phone'] ?? '');
 $email = trim($_POST['email'] ?? '');
@@ -43,6 +45,10 @@ if (empty($name) || empty($phone) || empty($email) || empty($address) || empty($
 }
 
 $clean_phone = preg_replace('/[^0-9]/', '', $phone);
+if (count($cart) > 30) {
+    sendResponse(false, 'একটি অর্ডারে সর্বোচ্চ ৩০টি আইটেম দেওয়া যাবে।');
+}
+
 if (strlen($clean_phone) < 11) {
     sendResponse(false, 'সঠিক ১১ ডিজিটের মোবাইল নম্বর প্রদান করুন।');
 }
@@ -122,7 +128,7 @@ try {
     $resolved = [];
     foreach ($cart as $item) {
         $itemId = (string)($item['id'] ?? '');
-        $qty = isset($item['quantity']) ? max(1, (int)$item['quantity']) : 1;
+        $qty = ($checkout_type === 'borrow') ? 1 : min(50, max(1, (int)($item['quantity'] ?? 1)));
         $isPreorder = (strpos($itemId, 'pre_') === 0);
 
         if ($isPreorder) {
@@ -288,6 +294,7 @@ try {
     }
 
     $pdo->commit();
+    $_SESSION['own_orders'][] = (int)$order_id;
 
     // Send Notification Email ONLY if payment is already done (e.g. Wallet/Fund) or COD
     if ($payment_status === 'Paid' || $payment_method === 'cod') {
@@ -344,9 +351,11 @@ try {
 } catch (Exception $e) {
     if ($pdo->inTransaction())
         $pdo->rollBack();
-    sendResponse(false, 'অর্ডার প্রসেস করতে ত্রুটি: ' . $e->getMessage());
+    error_log('Checkout Error: ' . $e->getMessage());
+    sendResponse(false, 'অর্ডার প্রসেস করতে ত্রুটি হয়েছে। আবার চেষ্টা করুন।');
 } catch (Error $e) {
     if ($pdo->inTransaction())
         $pdo->rollBack();
-    sendResponse(false, 'সিস্টেম ত্রুটি: ' . $e->getMessage());
+    error_log('Checkout System Error: ' . $e->getMessage());
+    sendResponse(false, 'সিস্টেম ত্রুটি হয়েছে। আবার চেষ্টা করুন।');
 }

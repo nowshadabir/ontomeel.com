@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once '../includes/db_connect.php';
 
 header('Content-Type: application/json');
@@ -25,7 +24,28 @@ if (empty($full_name) || empty($email) || empty($phone)) {
     exit;
 }
 
+if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    echo json_encode(['success' => false, 'message' => 'সঠিক ইমেইল এড্রেস লিখুন।']);
+    exit;
+}
+
+throttle('profile_update', 10, 600, 'u' . $user_id);
+
 try {
+    if ($password !== '') {
+        if (strlen($password) < 6) {
+            echo json_encode(['success' => false, 'message' => 'পাসওয়ার্ড অন্তত ৬ অক্ষরের হতে হবে।']);
+            exit;
+        }
+        // Changing the password needs the current one, so a borrowed session cannot take the account
+        $cur = $pdo->prepare("SELECT password FROM members WHERE id = ?");
+        $cur->execute([$user_id]);
+        if (!password_verify($_POST['current_password'] ?? '', (string)$cur->fetchColumn())) {
+            echo json_encode(['success' => false, 'message' => 'বর্তমান পাসওয়ার্ড সঠিক নয়।']);
+            exit;
+        }
+    }
+
     // Check if email or phone is already taken by another user
     $stmt = $pdo->prepare("SELECT id FROM members WHERE (email = ? OR phone = ?) AND id != ?");
     $stmt->execute([$email, $phone, $user_id]);
@@ -48,6 +68,6 @@ try {
     echo json_encode(['success' => true, 'message' => 'প্রোফাইল সফলভাবে আপডেট করা হয়েছে।']);
 
 } catch (PDOException $e) {
-    echo json_encode(['success' => false, 'message' => 'Database error: ' . $e->getMessage()]);
+    echo json_encode(['success' => false, 'message' => 'Database error']);
 }
 ?>

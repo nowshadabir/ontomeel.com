@@ -69,8 +69,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit();
     }
 
+    throttle('recovery_otp_account', 3, 900, 'u' . $user['id']);
+
     // Generate 6 digit OTP
-    $otp = rand(100000, 999999);
+    $otp = random_int(100000, 999999);
     $expiry = time() + (15 * 60); // 15 minutes valid
 
     // Store in secure session
@@ -93,7 +95,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         echo json_encode([
             'success' => true, 
             'message' => 'ওটিপি সফলভাবে পাঠানো হয়েছে।',
-            'email' => $target_email,
             'masked_email' => mask_email($target_email)
         ]);
     } else {

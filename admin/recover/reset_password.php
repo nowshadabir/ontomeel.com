@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once '../../includes/db_connect.php';
 
 header('Content-Type: application/json');
@@ -8,7 +7,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $email = $_POST['email'] ?? '';
     $password = $_POST['password'] ?? '';
 
-    if (!isset($_SESSION['admin_recovery_request']) || !$_SESSION['admin_recovery_request']['verified']) {
+    if (!isset($_SESSION['admin_recovery_request']) || !$_SESSION['admin_recovery_request']['verified']
+        || time() > $_SESSION['admin_recovery_request']['expiry']) {
         echo json_encode(['success' => false, 'message' => 'ওটিপি ভেরিফিকেশন সফল হয়নি।']);
         exit();
     }

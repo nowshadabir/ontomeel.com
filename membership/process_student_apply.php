@@ -2,7 +2,6 @@
 // membership/process_student_apply.php
 // Backend processor for "বইয়ের আনন্দ-পাঠ" student membership applications
 
-session_start();
 require_once __DIR__ . '/../includes/db_connect.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -36,6 +35,8 @@ if ($checkPending->fetch()) {
     header("Location: student-apply.php");
     exit();
 }
+
+throttle('student_apply', 5, 3600, 'u' . $user_id, false);
 
 $dob_str = trim($_POST['dob'] ?? '');
 $institution_name = trim($_POST['institution_name'] ?? '');
@@ -86,9 +87,17 @@ if (isset($_FILES['student_id_image']) && $_FILES['student_id_image']['error'] =
         exit();
     }
 
+    // Trust the file's content, not its name
+    $mime = (new finfo(FILEINFO_MIME_TYPE))->file($file_tmp);
+    if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'], true)) {
+        $_SESSION['student_apply_error'] = 'শুধুমাত্র JPG, PNG, WEBP বা PDF ফাইল আপলোড করা যাবে।';
+        header("Location: student-apply.php");
+        exit();
+    }
+
     $upload_dir = __DIR__ . '/../assets/uploads/student_ids/';
     if (!is_dir($upload_dir)) {
-        mkdir($upload_dir, 0777, true);
+        mkdir($upload_dir, 0755, true);
     }
 
     $new_file_name = 'student_id_' . $user_id . '_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;

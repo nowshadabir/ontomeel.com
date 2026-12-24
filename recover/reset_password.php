@@ -25,19 +25,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit();
     }
 
-    $target_email = $_SESSION['recovery_request']['email'];
+    if (time() > $_SESSION['recovery_request']['expiry']) {
+        unset($_SESSION['recovery_request']);
+        echo json_encode(['success' => false, 'message' => 'সেশনের মেয়াদ শেষ। দয়া করে আবার শুরু করুন।']);
+        exit();
+    }
+
+    $target_id = (int) $_SESSION['recovery_request']['user_id'];
 
     try {
         $hashed_password = password_hash($password, PASSWORD_DEFAULT);
-        $stmt = $pdo->prepare("UPDATE members SET password = ? WHERE email = ?");
-        $stmt->execute([$hashed_password, $target_email]);
+        $stmt = $pdo->prepare("UPDATE members SET password = ? WHERE id = ?");
+        $stmt->execute([$hashed_password, $target_id]);
 
         // Clear recovery session state
         unset($_SESSION['recovery_request']);
 
-        // Clear rate limits
-        clear_rate_limit('login');
-        clear_rate_limit('recovery_otp');
+        // The owner proved control of the email, so lift any login lock on this account
+        clear_rate_limit('login_account', 'u' . $target_id);
 
         echo json_encode([
             'success' => true,

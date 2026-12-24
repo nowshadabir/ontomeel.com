@@ -3,6 +3,11 @@
 // Instant Payment Notification (IPN) listener for membership subscriptions
 header('Content-Type: text/plain');
 
+// The gateway posts here cross-site without our cookie: do not start a new session over the user's one
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    define('NO_SESSION', true);
+}
+
 require_once __DIR__ . '/../includes/db_connect.php';
 require_once __DIR__ . '/../sslcommerz/config.php';
 require_once __DIR__ . '/../includes/notification_helper.php';
@@ -54,19 +59,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' || $_SERVER['REQUEST_METHOD'] === 'GET
         $verified_amount = (float)($result['amount'] ?? ($_REQUEST['amount'] ?? 0));
         $verified_currency = strtoupper($result['currency'] ?? 'BDT');
 
-        if ($user_id_raw <= 0 && !empty($result['value_a'])) {
-            $user_id_raw = (int)$result['value_a'];
+        // Who paid for what comes from our own request row, never from posted fields
+        $tran_id = (string)($result['tran_id'] ?? '');
+        $reqStmt = $pdo->prepare("SELECT id, member_id, plan FROM membership_requests WHERE trx_id = ? LIMIT 1");
+        $reqStmt->execute([$tran_id]);
+        $request = strpos($tran_id, 'MEM-') === 0 ? $reqStmt->fetch(PDO::FETCH_ASSOC) : false;
+        if (!$request || !isset($plans[$request['plan']])) {
+            http_response_code(400);
+            echo "IPN FAILED: Unknown transaction";
+            exit();
         }
-        if (!empty($result['value_b']) && isset($plans[$result['value_b']])) {
-            $plan_key = trim($result['value_b']);
-        }
-        if ($req_id_raw <= 0 && !empty($result['value_c'])) {
-            $req_id_raw = (int)$result['value_c'];
-        }
+        $user_id_raw = (int)$request['member_id'];
+        $plan_key = $request['plan'];
+        $req_id_raw = (int)$request['id'];
 
-        if (!isset($plans[$plan_key])) {
-            $plan_key = 'General';
-        }
         $expected_amount = (float)$plans[$plan_key]['price'];
 
         if ($verified_currency === 'BDT' && $verified_amount >= ($expected_amount - 0.05)) {
@@ -85,6 +91,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' || $_SERVER['REQUEST_METHOD'] === 'GET
                 $mStmt = $pdo->prepare("SELECT id, full_name, email, membership_id, membership_plan, plan_expire_date FROM members WHERE id = ? FOR UPDATE");
                 $mStmt->execute([$user_id_raw]);
                 $member = $mStmt->fetch(PDO::FETCH_ASSOC);
+
+                $again = $pdo->prepare("SELECT id FROM transactions WHERE reference_id = ? LIMIT 1 FOR UPDATE");
+                $again->execute([$val_id]);
+                if ($again->fetch()) {
+                    $pdo->rollBack();
+                    http_response_code(200);
+                        echo "IPN SUCCESS: ALREADY PROCESSED";
+                        exit();
+                }
 
                 if ($member) {
                     $new_expire_sql = "NOW() + INTERVAL 1 YEAR";

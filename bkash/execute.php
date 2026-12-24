@@ -1,11 +1,19 @@
 <?php
-session_start();
+require_once '../includes/db_connect.php';
+throttle('execute_bkash', 10, 600);
 
 $strJsonFileContents = file_get_contents("config.json");
 $array = json_decode($strJsonFileContents, true);
 
 $id_token = $_SESSION['id_token'];
-$paymentID = $_GET['paymentID'];
+$paymentID = $_GET['paymentID'] ?? '';
+$own = $pdo->prepare("SELECT id FROM orders WHERE payment_id = ? LIMIT 1");
+$own->execute([$paymentID]);
+if ($paymentID === '' || !$own->fetch()) {
+    http_response_code(400);
+    echo json_encode(['errorCode' => 'INVALID_ORDER', 'errorMessage' => 'Invalid order']);
+    exit;
+}
 
 $post_token = array(
     'paymentID' => $paymentID

@@ -30,27 +30,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $recovery = $_SESSION['recovery_request'];
 
-    if (!empty($email) && strtolower($recovery['email']) !== strtolower($email)) {
-        echo json_encode(['success' => false, 'message' => 'ইমেইল অ্যাড্রেস মেলেনি।']);
-        exit();
-    }
+    throttle('recovery_verify', 20, 900);
+    $otp_state = check_session_otp('recovery_request', $otp);
 
-    if (time() > $recovery['expiry']) {
-        echo json_encode(['success' => false, 'message' => 'ওটিপি এর মেয়াদ শেষ হয়ে গেছে। নতুন ওটিপি পাঠান।']);
-        exit();
-    }
-
-    if ((string)$recovery['otp'] === (string)$otp) {
+    if ($otp_state === 'ok') {
         $_SESSION['recovery_request']['verified'] = true;
         echo json_encode([
             'success' => true,
-            'message' => 'ওটিপি সফলভাবে যাচাই হয়েছে।'
+            'message' => 'ওটিপি সফলভাবে যাচাই হয়েছে।'
         ]);
         exit();
-    } else {
-        echo json_encode(['success' => false, 'message' => 'ভুল ওটিপি কোড! সঠিক কোডটি দিন।']);
-        exit();
     }
+
+    $otp_errors = [
+        'wrong' => 'ভুল ওটিপি কোড! সঠিক কোডটি দিন।',
+        'expired' => 'ওটিপি এর মেয়াদ শেষ হয়ে গেছে। নতুন ওটিপি পাঠান।',
+        'locked' => 'অনেকবার ভুল কোড দিয়েছেন। নতুন ওটিপি পাঠান।',
+    ];
+    echo json_encode(['success' => false, 'message' => $otp_errors[$otp_state] ?? 'রিকভারি সেশন শেষ হয়ে গেছে। আবার চেষ্টা করুন।']);
+    exit();
 } else {
     echo json_encode(['success' => false, 'message' => 'Invalid request method.']);
 }

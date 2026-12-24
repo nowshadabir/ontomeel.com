@@ -943,6 +943,9 @@ endif; ?>
                                 পরিবর্তন করুন (ঐচ্ছিক)</label>
                             <input type="password" name="password" placeholder="••••••••"
                                 class="w-full bg-gray-50 border border-gray-100 rounded-2xl px-6 py-4 focus:outline-none focus:ring-2 focus:ring-brand-gold transition-all font-anek text-brand-900">
+                            <input type="password" name="current_password" placeholder="বর্তমান পাসওয়ার্ড (পরিবর্তন করলে দিন)"
+                                autocomplete="current-password"
+                                class="w-full mt-2 bg-gray-50 border border-gray-100 rounded-2xl px-6 py-4 focus:outline-none focus:ring-2 focus:ring-brand-gold transition-all font-anek text-brand-900">
                         </div>
                         <div class="md:col-span-2 pt-6">
                             <button type="submit"

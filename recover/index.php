@@ -351,7 +351,7 @@ if (isset($_SESSION['user_id'])) {
                     btn.innerHTML = `<span>ওটিপি পাঠান</span><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" /></svg>`;
                     
                     if (data.success) {
-                        currentEmail = data.email || inputVal;
+                        currentEmail = inputVal;
                         if (data.masked_email) {
                             document.getElementById('display-masked-email').innerText = data.masked_email;
                         } else {

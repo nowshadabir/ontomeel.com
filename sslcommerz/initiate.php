@@ -1,6 +1,5 @@
 <?php
 // sslcommerz/initiate.php
-session_start();
 require_once __DIR__ . '/../includes/db_connect.php';
 require_once __DIR__ . '/config.php';
 
@@ -26,6 +25,15 @@ if (!$order) {
 }
 
 $order_id = (int)$order['id'];
+
+// Only the member who owns the order, or the guest browser that placed it, may start a payment
+$owns_order = in_array($order_id, $_SESSION['own_orders'] ?? [], true)
+    || (!empty($order['member_id']) && (int)($_SESSION['user_id'] ?? 0) === (int)$order['member_id']);
+if (!$owns_order) {
+    header("Location: ../login/index.php");
+    exit();
+}
+throttle('payment_init', 10, 600, null, false);
 
 // Don't initiate payment if already paid
 if ($order['payment_status'] === 'Paid') {

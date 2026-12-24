@@ -17,9 +17,20 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_SESSION['user_id'])) {
 
     $member_id = (int)$_SESSION['user_id'];
     $plan = trim($_POST['plan'] ?? '');
+    if (strpos((string)($_POST['trx_id'] ?? ''), 'MEM-') === 0) {
+        die("অবৈধ ট্রানজেকশন নম্বর।");
+    }
     $payment_method = trim($_POST['payment_method'] ?? 'bkash');
     $trx_id = trim($_POST['trx_id'] ?? '');
     $amount = (float) ($_POST['amount'] ?? 0);
+
+    throttle('membership_request', 5, 600, 'u' . $member_id, false);
+
+    $dup = $pdo->prepare("SELECT id FROM membership_requests WHERE trx_id = ? OR (member_id = ? AND status = 'Pending' AND payment_method <> 'SSLCommerz') LIMIT 1");
+    $dup->execute([$trx_id, $member_id]);
+    if ($dup->fetch()) {
+        die("এই ট্রানজেকশন বা আপনার একটি রিকোয়েস্ট ইতিমধ্যে জমা আছে।");
+    }
 
     $valid_plans = ['General', 'BookLover', 'Collector'];
     if (!in_array($plan, $valid_plans)) {

@@ -1,5 +1,6 @@
 <?php
-session_start();
+require_once '../includes/db_connect.php';
+throttle('bkash_token', 10, 600);
 
 // Get bKash credentials from environment variables
 $app_key = getenv('BKASH_APP_KEY') ?: '';
@@ -36,7 +37,8 @@ $resultdata = curl_exec($url);
 // Check for curl errors
 if (curl_errno($url)) {
     $curl_error = curl_error($url);
-    echo json_encode(['error' => 'cURL Error: ' . $curl_error]);
+    error_log('bKash cURL Error: ' . $curl_error);
+    echo json_encode(['error' => 'bKash connection failed']);
     exit();
 }
 
@@ -44,7 +46,9 @@ $response = json_decode($resultdata, true);
 
 if (isset($response['id_token'])) {
     $_SESSION['id_token'] = $response['id_token'];
+    // The token stays on the server; create.php and execute.php read it from the session
+    echo json_encode(['id_token' => 'server']);
+} else {
+    echo json_encode(['error' => 'bKash token request failed']);
 }
-
-echo $resultdata;
 ?>

@@ -2,7 +2,6 @@
 // admin/dashboard/update_student_request.php
 // Admin handler for Approving and Rejecting Student Membership requests
 
-session_start();
 require_once __DIR__ . '/../../includes/db_connect.php';
 
 header('Content-Type: application/json');
