@@ -205,6 +205,10 @@ if (!function_exists('bn_num')) {
         return str_replace(range(0, 9), $bn_digits, (string)$num);
     }
 }
+
+// Loaded after the library's own image/number helpers so its getBookImage()
+// signature is not replaced. This gives us availability_badges().
+require_once __DIR__ . '/../includes/helpers.php';
 ?>
 
 <style>
