@@ -244,7 +244,7 @@ foreach ($products as $prod) {
     $slug = (string)($prod['slug'] ?? '');
     $prod_id = (int)$prod['id'];
     $ptype = (string)($prod['product_type'] ?? 'Book');
-    $in_store = (int)($prod['stock_qty'] ?? 0) > 0;
+    $store_stock = max(0, (int)($prod['stock_qty'] ?? 0));
 
     if ($ptype === 'Inventory') {
         $prod_url = '../book-details.php?type=inventory&id=' . $prod_id;
@@ -271,7 +271,8 @@ foreach ($products as $prod) {
         'is_borrowable' => (int)($prod['is_borrowable'] ?? 0),
         'is_suggested' => (int)($prod['is_suggested'] ?? 0),
         // Online is always available. In-store is a simple yes/no based on real stock.
-        'in_store' => $in_store,
+        'in_store' => $store_stock > 0,
+        'store_stock_qty' => $store_stock,
         'online_available' => true,
         // Kept high so old cached frontend JS never shows "stock out" or low-stock badges.
         'stock_qty' => 999,

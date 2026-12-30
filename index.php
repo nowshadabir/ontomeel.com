@@ -90,7 +90,7 @@ $all_books_db = [];
     <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5 sm:gap-4 md:gap-5" id="book-grid">
         <?php foreach ($suggested_books as $index => $book): 
             $book_url = !empty($book['slug']) ? 'books/' . urlencode($book['slug']) : 'book-details.php?id=' . $book['id'];
-            $in_store = (int)($book['stock_qty'] ?? 0) > 0;
+            $store_stock = (int)($book['stock_qty'] ?? 0);
         ?>
             <div class="book-card reveal active" style="transition-delay: <?php echo ($index % 5) * 40; ?>ms">
                 <a href="<?php echo $book_url; ?>" class="block group relative aspect-[2/3] rounded-xl overflow-hidden mb-2.5 shadow-sm hover:shadow-xl transition-all duration-500 border border-gray-100">
@@ -114,7 +114,7 @@ $all_books_db = [];
                     </h3>
                     <p class="text-gray-500 text-xs font-light truncate"><?php echo htmlspecialchars($book['author']); ?></p>
                     <div class="flex justify-center mt-1.5">
-                        <?php echo availability_badges($in_store, 'sm'); ?>
+                        <?php echo availability_badges($store_stock, 'sm'); ?>
                     </div>
                     <?php 
                         $has_discount = ($book['discount_price'] > 0 && $book['discount_price'] < $book['sell_price']);

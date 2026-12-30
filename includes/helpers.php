@@ -144,22 +144,23 @@ if (!function_exists('get_book_url')) {
 
 // Storefront availability badges: Online is always available; In-store depends on real stock.
 if (!function_exists('availability_badges')) {
-    function availability_badges(bool $in_store, string $size = 'sm'): string
+    function availability_badges(int $stock_qty, string $size = 'sm'): string
     {
         $group_class = $size === 'lg' ? ' availability-group--lg' : '';
+        $stock_qty = max(0, $stock_qty);
+        $in_store = $stock_qty > 0;
+        $copies_left = $stock_qty . ($stock_qty === 1 ? ' copy left' : ' copies left');
         $in_class = $in_store ? 'availability-chip--in-yes' : 'availability-chip--in-no';
-        $status_class = $in_store ? 'availability-status--yes' : 'availability-status--no';
         $in_label = $in_store ? 'দোকানে আছে' : 'দোকানে নেই';
 
         $store_icon = '<svg class="availability-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v10h16V9"/><path d="M3 9a2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0"/><path d="M9 19v-5h6v5"/></svg>';
         $globe_icon = '<svg class="availability-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.7 2.8 2.7 15.2 0 18"/><path d="M12 3c-2.7 2.8-2.7 15.2 0 18"/></svg>';
         $check_icon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>';
-        $x_icon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
         return '<span class="availability-group' . $group_class . '" aria-label="Availability">'
             . '<span class="availability-chip ' . $in_class . '" title="' . $in_label . '">'
             . $store_icon . '<span>In-store</span>'
-            . '<span class="availability-status ' . $status_class . '">' . ($in_store ? $check_icon : $x_icon) . '</span>'
+            . '<span>' . $copies_left . '</span>'
             . '</span>'
             . '<span class="availability-chip availability-chip--online" title="অনলাইনে সবসময় অর্ডার করা যাবে">'
             . $globe_icon . '<span>Online</span>'

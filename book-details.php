@@ -158,23 +158,29 @@ include __DIR__ . '/includes/header.php';
                     <?php 
                         $has_discount = ($book['discount_price'] > 0 && $book['discount_price'] < $book['sell_price']);
                         $effective_price = $has_discount ? $book['discount_price'] : $book['sell_price'];
-                        $in_store = (int)($book['stock_qty'] ?? 0) > 0;
+                        $store_stock = (int)($book['stock_qty'] ?? 0);
                     ?>
                     <div class="flex items-end gap-10">
                         <div>
                             <p class="text-[10px] text-gray-400 uppercase font-bold tracking-widest mb-1">বিক্রয় মূল্য</p>
                             <div class="flex items-baseline gap-2">
-                                <span class="text-4xl font-bold text-brand-900">৳<?php echo (int)$effective_price; ?></span>
+                                <span class="text-4xl font-bold text-brand-900">৳<?php echo rtrim(rtrim(number_format((float)$effective_price, 2, '.', ''), '0'), '.'); ?></span>
                                 <?php if ($has_discount): ?>
-                                    <span class="text-lg text-gray-400 line-through font-anek">৳<?php echo (int)$book['sell_price']; ?></span>
+                                    <span class="text-lg text-gray-400 line-through font-anek">৳<?php echo rtrim(rtrim(number_format((float)$book['sell_price'], 2, '.', ''), '0'), '.'); ?></span>
                                 <?php endif; ?>
                             </div>
+                            <?php if ($has_discount):
+                                $saved = (float)$book['sell_price'] - (float)$effective_price;
+                                $percent = rtrim(rtrim(number_format(100 * $saved / (float)$book['sell_price'], 2, '.', ''), '0'), '.');
+                            ?>
+                                <p class="mt-1 text-xs font-bold text-green-700">Save BDT <?php echo number_format($saved, 2); ?> (<?php echo $percent; ?>% off)</p>
+                            <?php endif; ?>
                         </div>
                     </div>
 
                     <!-- Availability: online always available, in-store depends on real stock -->
                     <div class="mt-4">
-                        <?php echo availability_badges($in_store, 'lg'); ?>
+                        <?php echo availability_badges($store_stock, 'lg'); ?>
                     </div>
 
                     <!-- Description -->

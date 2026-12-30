@@ -444,7 +444,7 @@ require_once __DIR__ . '/../includes/helpers.php';
                     <?php foreach ($initial_books as $book):
                         $ptype = $book['product_type'] ?? 'Book';
                         $img = getBookImage($book['cover_image'], $ptype);
-                        $in_store = (int)($book['stock_qty'] ?? 0) > 0;
+                        $store_stock = (int)($book['stock_qty'] ?? 0);
                         $canBorrow = ($book['is_borrowable'] == 1 && $ptype === 'Book');
                         $has_disc = ($book['discount_price'] > 0 && $book['discount_price'] < $book['sell_price']);
                         $effective_price = $has_disc ? (float)$book['discount_price'] : (float)$book['sell_price'];
@@ -483,7 +483,7 @@ require_once __DIR__ . '/../includes/helpers.php';
                                 <?php echo htmlspecialchars($book['category_name'] ?? 'অন্যান্য'); ?>
                             </span>
                             <div class="mt-1 mb-1.5">
-                                <?php echo availability_badges($in_store, 'sm'); ?>
+                                <?php echo availability_badges($store_stock, 'sm'); ?>
                             </div>
                             <a href="<?php echo $book_url; ?>" class="block">
                                 <h3 class="font-serif text-[13px] font-bold text-brand-900 group-hover:text-brand-gold transition-colors line-clamp-1 leading-snug">
@@ -781,7 +781,7 @@ require_once __DIR__ . '/../includes/helpers.php';
             if (data.success && data.books && data.books.length > 0) {
                 autocompleteResults.innerHTML = data.books.map(book => {
                     const bookUrl = book.url || `../book-details.php?id=${book.id}`;
-                    const inStore = !!book.in_store;
+                    const storeStock = book.store_stock_qty;
                     return `
                         <a href="${bookUrl}" class="flex items-center gap-3.5 p-3 hover:bg-[#faf8f5] transition-colors group">
                             <img src="${escapeHtml(book.img)}" class="w-11 h-14 object-cover rounded-lg border border-stone-200 flex-shrink-0" alt="">
@@ -793,7 +793,7 @@ require_once __DIR__ . '/../includes/helpers.php';
                                     <span class="text-xs font-bold text-brand-900">৳${book.price}</span>
                                 </div>
                                 <div class="mt-1">
-                                    ${availabilityBadgesHtml(inStore, 'sm')}
+                                    ${availabilityBadgesHtml(storeStock, 'sm')}
                                 </div>
                             </div>
                         </a>`;
@@ -940,7 +940,7 @@ require_once __DIR__ . '/../includes/helpers.php';
                 noResultsEl.classList.add('hidden');
                 grid.innerHTML = data.books.map(book => {
                     const canBorrow = parseInt(book.is_borrowable) === 1 && book.item_type !== 'Inventory';
-                    const inStore = !!book.in_store;
+                    const storeStock = book.store_stock_qty;
                     const bookUrl = book.url || `../book-details.php?id=${book.id}`;
                     const cartPayload = JSON.stringify({
                         id: Number(book.id),
@@ -968,7 +968,7 @@ require_once __DIR__ . '/../includes/helpers.php';
                         <div class="p-2.5 sm:p-3 flex-1 flex flex-col">
                             <span class="text-[9px] font-semibold uppercase tracking-wider text-stone-400 mb-0.5 truncate">${escapeHtml(book.category)}</span>
                             <div class="mt-1 mb-1.5">
-                                ${availabilityBadgesHtml(inStore, 'sm')}
+                                ${availabilityBadgesHtml(storeStock, 'sm')}
                             </div>
                             <a href="${bookUrl}" class="block">
                                 <h3 class="font-serif text-[13px] font-bold text-brand-900 group-hover:text-brand-gold transition-colors line-clamp-1 leading-snug">${escapeHtml(book.title)}</h3>
