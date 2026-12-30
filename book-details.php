@@ -175,7 +175,11 @@ include __DIR__ . '/includes/header.php';
                     <?php endif; ?>
                 </div>
                 <!-- Availability: online always available; in-store depends on stock -->
-                <?php $in_store = (int)($book['stock_qty'] ?? 0) > 0; ?>
+                <?php
+                $store_qty = (int)($book['stock_qty'] ?? 0);
+                $in_store = $store_qty > 0;
+                $copies_word = $is_inventory_item ? '' : ($store_qty === 1 ? ' copy' : ' copies');
+                ?>
                 <dl class="flex flex-wrap items-center gap-x-6 gap-y-1 mt-3 text-sm">
                     <div class="flex items-center gap-1.5">
                         <dt class="text-stone-500">Online:</dt>
@@ -183,7 +187,7 @@ include __DIR__ . '/includes/header.php';
                     </div>
                     <div class="flex items-center gap-1.5">
                         <dt class="text-stone-500">In-store:</dt>
-                        <dd class="font-semibold <?php echo $in_store ? 'text-emerald-700' : 'text-rose-600'; ?>"><?php echo $in_store ? 'Available' : 'Not Available'; ?></dd>
+                        <dd class="font-semibold <?php echo $in_store ? 'text-emerald-700' : 'text-rose-600'; ?>"><?php echo $in_store ? 'Available (' . $store_qty . $copies_word . ' left)' : 'Not Available'; ?></dd>
                     </div>
                 </dl>
                 <!-- Actions -->
